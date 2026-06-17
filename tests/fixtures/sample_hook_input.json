@@ -1,0 +1,15 @@
+{
+  "session_id": "test-session-001",
+  "transcript_path": "tests/fixtures/sample_transcript.txt",
+  "cwd": "/home/user/projects/my-test-project",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "/test/file.py",
+    "content": "def hello():\n    print('hello world')"
+  },
+  "tool_result": {
+    "output": "File created successfully",
+    "metadata": {"lines_written": 2}
+  },
+  "hook_event_name": "PostToolUse"
+}

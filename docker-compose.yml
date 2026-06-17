@@ -1,0 +1,172 @@
+# ============================================================================
+# AI Cost Control Expert — 生产级 Docker Compose 编排
+# ============================================================================
+# 架构:
+#   ┌──────────┐     ┌──────────┐     ┌──────────┐
+#   │ Frontend │ ──→ │ Backend  │ ──→ │  Redis   │
+#   │ (Nginx)  │     │ (FastAPI)│     │ (Cache)  │
+#   │  :80     │     │  :8000   │     │  :6379   │
+#   └──────────┘     └──────────┘     └──────────┘
+#
+# 启动:
+#   docker compose up -d                  # 全部服务
+#   docker compose logs -f backend        # 查看日志
+#   docker compose ps                     # 服务状态
+#
+# 停止:
+#   docker compose down                   # 停止 + 删除容器 (保留 volumes)
+#   docker compose down -v                # 停止 + 删除容器 + 删除 volumes
+# ============================================================================
+
+services:
+  # ── Redis: 状态缓存 & 流控 ──────────────────────────────────────────────
+  redis:
+    image: redis:7.4-alpine
+    container_name: cost-control-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+      --loglevel notice
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+          cpus: "0.5"
+        reservations:
+          memory: 128M
+          cpus: "0.25"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - cost-control-net
+
+  # ── Backend: FastAPI 网关 ───────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cost-control-backend:latest
+    container_name: cost-control-backend
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - backend_data:/app/data
+      - backend_reports:/app/reports
+    environment:
+      # ── 运行时配置 ──────────────────────────────────────────────────
+      - COST_CONTROL_DB_PATH=/app/data/cost_control.db
+      - COST_CONTROL_LOG_FILE=/app/data/cost_control.log
+      - COST_CONTROL_ENV=production
+      - COST_CONTROL_API_HOST=0.0.0.0
+      - COST_CONTROL_API_PORT=8000
+      - COST_CONTROL_LOG_LEVEL=${COST_CONTROL_LOG_LEVEL:-INFO}
+      # ── Redis 缓存 ──────────────────────────────────────────────────
+      - COST_CONTROL_CACHE_L2_URL=redis://redis:6379/0
+      # ── 数据库 (为空则使用 SQLite) ──────────────────────────────────
+      - DATABASE_URL=${DATABASE_URL:-}
+      # ── LLM API Keys (严禁硬编码) ──────────────────────────────────
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # ── 通知渠道 ────────────────────────────────────────────────────
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      - COST_ALERT_EMAIL_USER=${COST_ALERT_EMAIL_USER:-}
+      - COST_ALERT_EMAIL_PASS=${COST_ALERT_EMAIL_PASS:-}
+      # ── 安全 ────────────────────────────────────────────────────────
+      - COST_CONTROL_ENCRYPTION_KEY=${COST_CONTROL_ENCRYPTION_KEY:-}
+      - COST_CONTROL_AUTH_ALGORITHM=${COST_CONTROL_AUTH_ALGORITHM:-RS256}
+      - COST_CONTROL_CORS_ORIGINS=${COST_CONTROL_CORS_ORIGINS:-http://localhost}
+      # ── 可观测性 ────────────────────────────────────────────────────
+      - COST_CONTROL_SENTRY_DSN=${COST_CONTROL_SENTRY_DSN:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - cost-control-net
+
+  # ── Frontend: React SPA + Nginx ─────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: cost-control-frontend:latest
+    container_name: cost-control-frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+        reservations:
+          memory: 64M
+          cpus: "0.25"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - cost-control-net
+
+networks:
+  cost-control-net:
+    name: cost_control_network
+    driver: bridge
+
+volumes:
+  redis_data:
+    name: cost_control_redis_data
+  backend_data:
+    name: cost_control_backend_data
+  backend_reports:
+    name: cost_control_backend_reports

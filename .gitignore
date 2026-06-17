@@ -1,0 +1,57 @@
+# ── Secrets ───────────────────────────────────────────────────────────────
+.env
+*.pem
+*.key
+credentials.*
+config/auth/
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# ── Testing & Coverage ────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+playwright-report/
+test-results/
+
+# ── Data ──────────────────────────────────────────────────────────────────
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+*.log
+data/*.log
+
+# ── Reports ───────────────────────────────────────────────────────────────
+reports/*.pdf
+reports/*.html
+
+# ── IDE / Editor ──────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── Node / Frontend ────────────────────────────────────────────────────────
+node_modules/
+frontend/dist/
+
+# ── OS ────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

@@ -1,0 +1,99 @@
+# ============================================================================
+# AI Cost Control Expert — Docker Build Context Exclusions
+# 减少 Build Context 体积, 加速镜像构建
+# 后端和前端共用此文件; 各自的 Dockerfile 通过 COPY 精确控制最终镜像内容
+# ============================================================================
+
+# ── Python Cache ─────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# ── Virtual Environments ─────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+
+# ── Git ──────────────────────────────────────────────────────────────────────
+.git/
+.gitattributes
+.gitignore
+.gitmodules
+
+# ── IDE & Editor ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── Testing & Coverage ───────────────────────────────────────────────────────
+tests/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.cover
+coverage.xml
+
+# ── Linting & Type Checking ──────────────────────────────────────────────────
+.mypy_cache/
+.ruff_cache/
+.bandit
+bandit-report.json
+
+# ── CI/CD ────────────────────────────────────────────────────────────────────
+.github/
+
+# ── Runtime Data (运行时数据, 由 Volume 挂载) ────────────────────────────────
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.log
+reports/*.pdf
+reports/*.html
+
+# ── Secrets & Environment ────────────────────────────────────────────────────
+.env
+.env.*
+!config/auth/*.pem
+
+# ── Frontend: 排除 node_modules 但保留源码 (前端 Dockerfile 需要) ────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
+node_modules/
+
+# ── Claude / OMC Workspace ───────────────────────────────────────────────────
+.claude/
+.omc/
+hooks/
+
+# ── Documentation & Development Artifacts ────────────────────────────────────
+docs/
+*.md
+!README.md
+start.bat
+clear_cache.bat
+Makefile
+.pre-commit-config.yaml
+OWNERS
+scripts/smoke-test.sh
+scripts/setup_dev.py
+scripts/run-perf-tests.sh
+scripts/locustfile.py
+
+# ── Docker (避免递归) ────────────────────────────────────────────────────────
+Dockerfile
+frontend/Dockerfile
+nginx/Dockerfile
+docker-compose*.yml
+.dockerignore
+deploy.sh
+cleanup.sh
+
+# ── Misc ─────────────────────────────────────────────────────────────────────
+google-standard/

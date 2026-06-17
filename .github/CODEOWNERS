@@ -1,0 +1,34 @@
+# CODEOWNERS — GitHub 原生代码所有权
+# 当 PR 修改这些路径时，自动请求对应角色的 review。
+# 这是 GitHub 自动执行机制，与 OWNERS 文件（OMC Agent 验证用）互补。
+
+# 核心基础设施 — architect 审批
+/src/core/        @architect
+/src/schemas/     @architect
+/src/data/        @architect
+/config/          @architect
+/alembic/         @architect
+pyproject.toml    @architect
+requirements.txt  @architect
+
+# API 与业务层 — tech-lead 审批
+/src/api/         @tech-lead
+/src/services/    @tech-lead
+/src/analysis/    @tech-lead
+/src/agent/       @tech-lead
+/src/llm/         @tech-lead
+/src/report/      @tech-lead
+
+# 可观测性与运维 — sre-lead 审批
+/src/monitoring/  @sre-lead
+/src/scheduler/   @sre-lead
+/scripts/         @sre-lead
+
+# 前端 — frontend-lead 审批
+/frontend/        @frontend-lead
+
+# 工程规范 — architect + tech-lead 审批
+/CLAUDE.md        @architect @tech-lead
+/google-standard/ @architect
+/.omc/            @architect
+/.github/         @tech-lead

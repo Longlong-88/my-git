@@ -1,0 +1,15 @@
+# Grafana 仪表盘自动加载配置
+apiVersion: 1
+
+providers:
+  - name: "AI Cost Control Dashboards"
+    orgId: 1
+    folder: "Cost Control"
+    type: file
+    disableDeletion: true
+    editable: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false

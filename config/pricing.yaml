@@ -1,0 +1,30 @@
+models:
+  deepseek-v4-pro:
+    provider: deepseek_api
+    input_price_per_1k: 3.0
+    output_price_per_1k: 6.0
+    cache_hit_price_per_1k: 0.025
+    cache_write_price_per_1k: 3.0
+    discount:
+      active: true
+      rate: 0.25
+      expires: "2026-06-30"
+
+  deepseek-v4-flash:
+    provider: deepseek_api
+    input_price_per_1k: 1.0
+    output_price_per_1k: 2.0
+    cache_hit_price_per_1k: 0.02
+    cache_write_price_per_1k: 1.0
+    discount:
+      active: true
+      rate: 0.25
+      expires: "2026-06-30"
+
+  deepseek-8b-local:
+    provider: ollama
+    electricity_cost_per_1k: 0.0003
+    gpu_model: "RTX 4090"
+    gpu_power_watts: 450
+    electricity_price_rmb_per_kwh: 0.6
+    tokens_per_second_avg: 50

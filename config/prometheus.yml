@@ -1,0 +1,35 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Prometheus 抓取配置 — AI Cost Control Expert
+# ═══════════════════════════════════════════════════════════════════════════════
+# 用法:
+#   docker compose --profile monitoring up prometheus
+#   或直接: prometheus --config.file=config/prometheus.yml
+# ═══════════════════════════════════════════════════════════════════════════════
+
+global:
+  scrape_interval: 15s       # 全局抓取间隔
+  evaluation_interval: 15s   # 规则评估间隔
+  scrape_timeout: 10s        # 单次抓取超时
+
+# 告警规则文件 (后续扩展)
+# rule_files:
+#   - "config/alerts.yml"
+
+scrape_configs:
+  - job_name: "cost_control_api"
+    metrics_path: "/metrics"
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - "api:8000"       # Docker Compose 内网 (api 服务)
+        labels:
+          service: "cost-control"
+          component: "api"
+          env: "${ENVIRONMENT:-development}"
+
+  # 如果 Prometheus 和 API 不在同一 Docker 网络, 可改为宿主机地址:
+  # - job_name: "cost_control_api_local"
+  #   metrics_path: "/metrics"
+  #   static_configs:
+  #     - targets:
+  #         - "host.docker.internal:8000"

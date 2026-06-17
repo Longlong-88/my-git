@@ -1,0 +1,18 @@
+/* Apple-design print CSS for AI Cost Control PDF reports */
+@page {
+  size: A4;
+  margin: 20mm 15mm;
+  @bottom-center {
+    content: "AI Cost Control Expert  —  Page " counter(page) " of " counter(pages);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    font-size: 9px;
+    color: #7a7a7a;
+    letter-spacing: -0.01em;
+  }
+}
+
+@page :first {
+  @bottom-center {
+    content: none;
+  }
+}

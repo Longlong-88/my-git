@@ -1,0 +1,49 @@
+# OWNERS — 目录所有权映射
+# 参考: google-standard/011 OWNERS 规则
+#
+# 规则:
+# - 修改某个目录的代码 → 需要对应 OWNERS 中至少 1 人批准
+# - CI Presubmit 自动检查受影响目录的 owner 批准状态
+# - 未经批准的目录变更 → 阻断合入
+#
+# 格式: <目录路径>  →  @<角色1>, @<角色2>
+# 角色: architect / tech-lead / sre-lead / frontend-lead / security-lead
+
+# ── 核心基础设施 ──
+src/core/         →  @architect
+src/schemas/      →  @architect, @tech-lead
+src/data/         →  @architect, @tech-lead
+config/           →  @architect, @sre-lead
+alembic/          →  @architect, @tech-lead
+
+# ── API 与业务层 ──
+src/api/          →  @tech-lead
+src/services/     →  @tech-lead
+src/analysis/     →  @tech-lead
+src/agent/        →  @tech-lead
+src/llm/          →  @tech-lead
+src/report/       →  @tech-lead
+
+# ── 可观测性与运维 ──
+src/monitoring/   →  @sre-lead
+src/scheduler/    →  @sre-lead
+scripts/          →  @sre-lead
+
+# ── 前端 ──
+frontend/         →  @frontend-lead
+
+# ── 安全 ──
+src/utils/        →  @tech-lead, @security-lead
+hooks/            →  @security-lead
+
+# ── 第三方依赖 ──
+requirements.txt  →  @architect
+pyproject.toml    →  @architect
+package.json      →  @frontend-lead
+
+# ── 工程规范与文档 ──
+CLAUDE.md             →  @architect, @tech-lead
+google-standard/      →  @architect
+.omc/                 →  @architect
+docs/                 →  @tech-lead, @frontend-lead
+.github/              →  @tech-lead, @sre-lead

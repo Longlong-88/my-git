@@ -1,0 +1,26 @@
+# ────────────────────────────────────────────────────────────────────────────
+# AI Cost Control Expert — Production Environment Overrides
+# ────────────────────────────────────────────────────────────────────────────
+# Merged on top of settings.yaml when COST_CONTROL_ENV=prod.
+# Security-sensitive: avoid storing secrets here — use !enc: encryption
+# or environment variables (COST_CONTROL_* / *_ENV references).
+# ────────────────────────────────────────────────────────────────────────────
+
+database:
+  url: ""                            # Override with COST_CONTROL_DB_URL in .env
+  echo_sql: false
+
+logging:
+  level: "WARNING"
+
+notifications:
+  slack:
+    enabled: true
+    channel: "#cost-alerts-prod"
+  email:
+    enabled: true
+
+cache:
+  l2:
+    enabled: true
+    host: "redis-prod.internal"

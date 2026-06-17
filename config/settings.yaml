@@ -1,0 +1,248 @@
+database:
+  url: ""                                      # 完整 SQLAlchemy 连接串（PostgreSQL: postgresql://...）；优先级高于 path
+  path: data/cost_control.db                   # url 为空时使用 SQLite 路径
+  wal_mode: true                               # 仅 SQLite
+  busy_timeout_ms: 30000                       # 仅 SQLite
+  pool_size: 20                                # PostgreSQL 连接池大小
+  pool_pre_ping: true                          # 使用前验证连接是否有效
+  echo_sql: false                              # 记录所有 SQL 语句（调试用）
+  statement_timeout_ms: 30000                  # 查询最大执行时间，超时则中止
+  deadlock_retry_max: 3                        # 死锁/锁错误最大重试次数
+  deadlock_retry_base_ms: 50                   # 初始退避延迟，指数增长
+  retention:
+    enabled: false                             # 启用自动数据保留清理
+    retention_days: 90                         # 删除超过此天数的数据
+    archive_enabled: false                     # 删除前归档为 JSON 文件
+    archive_dir: data/archive                   # 归档数据目录
+    cleanup_interval_hours: 24                 # 清理间隔（小时）
+
+ollama:
+  host: "http://localhost:11434"
+  model: "deepseek-8b"
+  timeout: 60
+
+deepseek_api:
+  base_url: "https://api.deepseek.com"
+  api_key_env: "DEEPSEEK_API_KEY"
+  timeout: 120
+
+model_router:
+  local_threshold: 0.30
+  flash_threshold: 0.70
+  conservative_mode: false
+
+hooks:
+  post_tool_use:
+    batch_size: 10
+    max_latency_ms: 5000
+  stop:
+    transcript_parse_timeout: 25
+  session_end:
+    auto_report_every_n_sessions: 10
+
+optimization:
+  anomaly_zscore_threshold: 2.5
+  learning_window_days: 30
+  auto_apply_threshold: 0.8
+
+dashboard:
+  host: "localhost"
+  port: 8501
+  theme: "light"
+  refresh_interval_seconds: 60
+
+logging:
+  level: "INFO"
+  file: "data/cost_control.log"
+  max_size_mb: 10
+  backup_count: 3
+
+budgets:
+  default_monthly_limit_rmb: 100.0
+  default_warning_pct: 80.0
+  default_critical_pct: 100.0
+  auto_create_global_budget: true
+  check_on_every_session: true
+  alert_cooldown_minutes: 60
+
+notifications:
+  console:
+    enabled: true
+    min_level: "warning"
+  slack:
+    enabled: false
+    webhook_url_env: "SLACK_WEBHOOK_URL"
+    min_level: "critical"
+    channel: "#cost-alerts"
+    bot_name: "Cost Control Bot"
+  email:
+    enabled: false
+    smtp_host: "smtp.example.com"
+    smtp_port: 587
+    smtp_use_tls: true
+    username_env: "COST_ALERT_EMAIL_USER"
+    password_env: "COST_ALERT_EMAIL_PASS"
+    from_addr: "cost-alerts@example.com"
+    to_addrs: "admin@example.com"
+    min_level: "critical"
+  daily_spike:
+    enabled: true
+    threshold_multiplier: 3.0
+    lookback_days: 7
+
+advanced_analytics:
+  forecast_window_days: 30
+  period_comparison:
+    default_period: "week"
+  anomaly_detection:
+    methods: ["zscore", "iqr", "moving_avg"]
+    ensemble_min_methods: 2
+  cost_attribution:
+    top_n_dimensions: 10
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  docs_url: "/docs"
+  request_timeout_seconds: 0          # 0 = disabled; set to e.g. 30 for global timeout
+  slow_request_ms: 1000
+  idempotency_ttl_seconds: 86400
+  idempotency_max_entries: 1024
+  max_request_size_bytes: 10485760    # 10 MB
+  path_timeouts:
+    /api/v1/analysis/anomalies: 60
+    /api/v1/analysis/run-cycle: 120
+    /api/v1/chat/ask: 45
+
+cache:
+  enabled: true
+  l1:
+    max_size: 1024
+    default_ttl_seconds: 300
+  l2:
+    enabled: true
+    url: ""
+    host: "localhost"
+    port: 6379
+    db: 0
+    password: ""
+    ssl: false
+    default_ttl_seconds: 3600
+    connection_pool_size: 10
+    connection_timeout_seconds: 5
+    socket_keepalive: true
+    retry_max_attempts: 3
+  warmup:
+    enabled: true
+    keys: []
+  circuit_breaker:
+    failure_threshold: 5
+    recovery_timeout_seconds: 30
+  null_cache_ttl_seconds: 30
+  ttl_jitter_pct: 0.2
+  monitoring:
+    slow_threshold_ms: 100
+    hit_rate_alert_threshold: 0.5
+    latency_window_size: 1000
+
+auth:
+  # JWT 签名算法 (RS256 / HS256)
+  algorithm: "RS256"
+  # 密钥存储目录 (相对于项目根目录)
+  key_dir: "config/auth"
+  # 当前活跃的密钥 ID (kid), 初始为空 — 首次启动自动生成
+  active_kid: ""
+  # Access Token 过期时间 (分钟)
+  access_token_expire_minutes: 15
+  # Refresh Token 过期时间 (分钟, 默认 7 天)
+  refresh_token_expire_minutes: 10080
+  # 密码哈希轮数 (bcrypt rounds, 最小 4, 推荐 12)
+  bcrypt_rounds: 12
+  # 速率限制 (每分钟最大请求数)
+  rate_limits:
+    login: 5
+    register: 3
+    refresh: 10
+    me: 60
+  # 账户锁定策略
+  lockout:
+    # 连续登录失败次数触发锁定
+    max_failed_attempts: 5
+    # 锁定持续时间 (分钟)
+    lockout_minutes: 15
+
+organizations:
+  allow_user_creation: true
+  default_max_members: 50
+  default_max_projects: 200
+  invitation_expire_hours: 72
+  max_orgs_per_user: 20
+
+scheduled_reports:
+  enabled: true
+  jobs:
+    - name: "weekly-cost-report"
+      schedule: "0 9 * * 1"
+      report_format: "pdf"
+      description: "每周成本汇总报告"
+      notify:
+        slack: false
+        email: false
+        email_to: "admin@example.com"
+    - name: "daily-ops-report"
+      schedule: "0 18 * * 1-5"
+      report_format: "pdf"
+      description: "每日运营成本报告"
+      notify:
+        slack: false
+        email: false
+
+agent:
+  # 自动审批阈值 (置信度 >= 此值自动执行)
+  auto_approve_threshold: 0.85
+  # 单个计划最大 action 数
+  max_actions_per_plan: 10
+  # LLM 瓶颈分析配置
+  llm:
+    enabled: true
+    default_provider: "ollama"
+    # 发送给 LLM 的系统指标最大 Token 数 (估算)
+    max_context_tokens: 4000
+
+rca:
+  # 证据收集回溯天数
+  lookback_days: 14
+  # 无需 LLM 即可自动接受规则匹配结果的最低置信度
+  min_confidence_auto: 0.6
+  # 单次分析最大会话数
+  max_sessions_per_analysis: 10
+  # LLM 分析配置
+  llm:
+    enabled: true
+    default_provider: "ollama"
+    # LLM 确认规则结果时置信度提升量
+    confidence_boost: 0.15
+    # 发送给 LLM 的证据上下文最大 Token 数 (估算)
+    max_context_tokens: 3000
+
+# ── 可观测性 (Prometheus + Sentry) ──────────────────────────────────────
+monitoring:
+  prometheus:
+    # 是否启用 Prometheus 指标采集
+    enabled: true
+    # /metrics 端点端口 (与 API 端口分离以增强安全性)
+    metrics_port: 9090
+  grafana:
+    # Grafana 仪表盘 JSON 文件目录
+    dashboard_dir: "config/grafana/dashboards/"
+  sentry:
+    # 是否启用 Sentry 错误追踪
+    enabled: false
+    # Sentry DSN (Data Source Name)，为空则不启用
+    dsn: ""
+    # 链路追踪采样率 (0.0 ~ 1.0)
+    traces_sample_rate: 0.1
+    # 性能剖析采样率 (0.0 ~ 1.0)
+    profiles_sample_rate: 0.1
+    # 部署环境标识 (development / staging / production)
+    environment: "development"

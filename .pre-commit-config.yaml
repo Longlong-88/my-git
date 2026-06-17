@@ -1,0 +1,44 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^frontend/node_modules/|\.svg$
+      - id: end-of-file-fixer
+        exclude: ^frontend/node_modules/|\.svg$
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: ^frontend/node_modules/
+      - id: check-toml
+      - id: check-json
+        exclude: ^frontend/node_modules/|tsconfig\.json$
+      - id: check-added-large-files
+        args: [--maxkb=40]  # Google: ~1000 lines × ~40 bytes/line
+      - id: detect-private-key
+        exclude: ^config/auth/|^tests/
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: \.bat$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.0
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+        name: ruff (format)
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.15.0
+    hooks:
+      - id: mypy
+        args: [--config-file=pyproject.toml]
+        additional_dependencies:
+          - types-PyYAML
+          - types-redis
+          - types-python-dateutil
+          - types-requests
+        exclude: ^tests/|^frontend/

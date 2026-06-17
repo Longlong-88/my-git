@@ -1,0 +1,240 @@
+[build-system]
+requires = ["setuptools>=75.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-cost-control-expert"
+version = "1.0.0"
+description = "AI/LLM API 使用情况的实时成本监控、分析和优化"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.12"
+authors = [
+    {name = "AI Cost Control Team"},
+]
+keywords = [
+    "ai", "cost-control", "llm", "monitoring", "claude-code",
+    "token-usage", "budget-management", "analytics",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: System :: Monitoring",
+]
+
+dependencies = [
+    # 核心依赖
+    "streamlit>=1.58.0",
+    "plotly>=6.7.0",
+    "pandas>=3.0.0",
+    # Token 计数
+    "tiktoken>=0.13.0",
+    # LLM 客户端
+    "ollama>=0.6.0",
+    "openai>=2.38.0",
+    # 配置与数据
+    "pyyaml>=6.0.0",
+    "python-dotenv>=1.2.0",
+    "jinja2>=3.1.0",
+    # 报告
+    "weasyprint>=68.0",
+    # API
+    "fastapi>=0.136.0",
+    "uvicorn[standard]>=0.48.0",
+    # 数据库
+    "sqlalchemy>=2.0",
+    "psycopg2-binary>=2.9",
+    "alembic>=1.14",
+    # 调度
+    "apscheduler>=3.10",
+    # 缓存
+    "redis>=5.2",
+    "hiredis>=2.3",
+    # 设置服务
+    "cryptography>=41.0",
+    "watchfiles>=0.21",
+    # 认证
+    "PyJWT>=2.10",
+    "bcrypt>=5.0",
+    "python-multipart>=0.0.20",
+    "email-validator>=2.0",
+    # 工具
+    # 可观测性
+    "prometheus-client>=0.22.0",
+    "prometheus-fastapi-instrumentator>=7.1.0",
+    "sentry-sdk[fastapi]>=2.40.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0.0",
+    "pytest-cov>=6.0.0",
+    "coverage>=7.6.0",
+    "pytest-mock>=3.14.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/user/ai-cost-control-expert"
+Documentation = "https://github.com/user/ai-cost-control-expert#readme"
+Repository = "https://github.com/user/ai-cost-control-expert"
+Issues = "https://github.com/user/ai-cost-control-expert/issues"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+exclude = ["tests*"]
+
+# ── Ruff 代码检查 ──────────────────────────────────────────────────────────────────────
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [
+    ".git",
+    ".claude",
+    "__pycache__",
+    ".pytest_cache",
+    "venv",
+    ".venv",
+    "*.egg-info",
+    "build",
+    "dist",
+]
+
+[tool.ruff.lint]
+select = [
+    # pyflakes 检查
+    "F",
+    # pycodestyle 错误
+    "E",
+    # pycodestyle 警告
+    "W",
+    # isort 导入排序
+    "I",
+    # flake8-bugbear 常见错误
+    "B",
+    # flake8-comprehensions 推导式
+    "C4",
+    # flake8-simplify 简化
+    "SIM",
+    # pyupgrade 语法升级
+    "UP",
+]
+ignore = [
+    # 允许长行（由格式化器处理）
+    "E501",
+    # 允许裸 except（现有模式）
+    "E722",
+    # 允许某些情况下的可变默认值
+    "B006",
+    # 允许 FastAPI Depends() 作为函数默认值（惯用模式）
+    "B008",
+    # 允许三元表达式替代 if/else
+    "SIM108",
+    # 允许不带 encoding 的 open（streamlit 兼容）
+    "SIM115",
+]
+fixable = ["ALL"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+# ── Mypy 类型检查 ──────────────────────────────────────────────────────────────────────
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = true
+no_implicit_optional = true
+warn_unreachable = true
+ignore_missing_imports = true
+exclude = [
+    "tests/",
+    "venv/",
+    ".venv/",
+    "build/",
+    "dist/",
+]
+
+[[tool.mypy.overrides]]
+module = [
+    "streamlit.*",
+    "plotly.*",
+    "tiktoken.*",
+    "ollama.*",
+    "weasyprint.*",
+    "uvicorn.*",
+]
+ignore_missing_imports = true
+
+# ── Pytest 测试 ────────────────────────────────────────────────────────────────────
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "-v",
+    "--strict-markers",
+    "--tb=short",
+    "--color=yes",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:starlette.testclient.*",
+    "ignore::DeprecationWarning:tiktoken.*",
+]
+
+# ── 覆盖率 ──────────────────────────────────────────────────────────────────
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+omit = [
+    "*/tests/*",
+    "*/test_*.py",
+    "*/venv/*",
+    "*/.venv/*",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 2
+exclude_also = [
+    "def __repr__",
+    "def __str__",
+    "if self\\.debug:",
+    "if settings\\.DEBUG",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if 0:",
+    "if __name__ == .__main__.:",
+    "class .*\\bProtocol\\):",
+    "@(abc\\.)?abstractmethod",
+    "pragma: no cover",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"
+
+[tool.coverage.xml]
+output = "coverage.xml"

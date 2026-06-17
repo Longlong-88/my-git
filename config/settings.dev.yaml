@@ -1,0 +1,204 @@
+advanced_analytics:
+  anomaly_detection:
+    ensemble_min_methods: 2
+    methods:
+    - zscore
+    - iqr
+    - moving_avg
+  cost_attribution:
+    top_n_dimensions: 10
+  forecast_window_days: 30
+  period_comparison:
+    default_period: 30d
+agent:
+  auto_approve_threshold: 0.85
+  llm:
+    default_provider: ollama
+    enabled: true
+    max_context_tokens: 4000
+  max_actions_per_plan: 10
+api:
+  docs_url: /docs
+  host: 0.0.0.0
+  idempotency_max_entries: 1024
+  idempotency_ttl_seconds: 86400
+  max_request_size_bytes: 10485760
+  path_timeouts:
+    /api/v1/analysis/anomalies: 60
+    /api/v1/analysis/run-cycle: 120
+    /api/v1/chat/ask: 45
+  port: 8000
+  request_timeout_seconds: 0
+  slow_request_ms: 1000
+auth:
+  access_token_expire_minutes: 15
+  active_kid: ''
+  algorithm: RS256
+  bcrypt_rounds: 12
+  key_dir: config/auth
+  lockout:
+    lockout_minutes: 15
+    max_failed_attempts: 5
+  rate_limits:
+    login: 5
+    me: 60
+    refresh: 10
+    register: 3
+  refresh_token_expire_minutes: 10080
+budgets:
+  alert_cooldown_minutes: 60
+  auto_create_global_budget: true
+  check_on_every_session: true
+  default_critical_pct: 100.0
+  default_monthly_limit_rmb: 100.0
+  default_warning_pct: 80.0
+cache:
+  circuit_breaker:
+    failure_threshold: 5
+    recovery_timeout_seconds: 30
+  enabled: true
+  l1:
+    default_ttl_seconds: 300
+    max_size: 1024
+  l2:
+    connection_pool_size: 10
+    connection_timeout_seconds: 5
+    db: 0
+    default_ttl_seconds: 3600
+    enabled: false
+    host: localhost
+    password: ''
+    port: 6379
+    retry_max_attempts: 3
+    socket_keepalive: true
+    ssl: false
+    url: ''
+  monitoring:
+    hit_rate_alert_threshold: 0.5
+    latency_window_size: 1000
+    slow_threshold_ms: 100
+  null_cache_ttl_seconds: 30
+  ttl_jitter_pct: 0.2
+  warmup:
+    enabled: true
+    keys: []
+dashboard:
+  host: localhost
+  port: 8501
+  refresh_interval_seconds: 60
+  theme: light
+database:
+  busy_timeout_ms: 30000
+  deadlock_retry_base_ms: 50
+  deadlock_retry_max: 3
+  echo_sql: true
+  path: D:\TEMP\tmps7qgj8b4.db
+  pool_pre_ping: true
+  pool_size: 5
+  retention:
+    archive_dir: data/archive
+    archive_enabled: false
+    cleanup_interval_hours: 24
+    enabled: false
+    retention_days: 90
+  statement_timeout_ms: 30000
+  url: ''
+  wal_mode: true
+deepseek_api:
+  api_key_env: DEEPSEEK_API_KEY
+  base_url: https://api.deepseek.com
+  timeout: 120
+hooks:
+  post_tool_use:
+    batch_size: 10
+    max_latency_ms: 5000
+  session_end:
+    auto_report_every_n_sessions: 10
+  stop:
+    transcript_parse_timeout: 25
+logging:
+  backup_count: 3
+  file: data/cost_control.log
+  level: DEBUG
+  max_size_mb: 10
+model_router:
+  conservative_mode: false
+  flash_threshold: 0.7
+  local_threshold: 0.3
+monitoring:
+  grafana:
+    dashboard_dir: config/grafana/dashboards/
+  prometheus:
+    enabled: true
+    metrics_port: 9090
+  sentry:
+    dsn: ''
+    enabled: false
+    environment: development
+    profiles_sample_rate: 0.1
+    traces_sample_rate: 0.1
+notifications:
+  console:
+    enabled: true
+    min_level: warning
+  daily_spike:
+    enabled: true
+    lookback_days: 7
+    threshold_multiplier: 3.0
+  email:
+    enabled: false
+    from_addr: cost-alerts@example.com
+    min_level: critical
+    password_env: COST_ALERT_EMAIL_PASS
+    smtp_host: smtp.example.com
+    smtp_port: 587
+    smtp_use_tls: true
+    to_addrs: admin@example.com
+    username_env: COST_ALERT_EMAIL_USER
+  slack:
+    bot_name: Cost Control Bot
+    channel: '#cost-alerts'
+    enabled: false
+    min_level: critical
+    webhook_url_env: SLACK_WEBHOOK_URL
+ollama:
+  host: http://localhost:11434
+  model: deepseek-8b
+  timeout: 60
+optimization:
+  anomaly_zscore_threshold: 2.5
+  auto_apply_threshold: 0.8
+  learning_window_days: 30
+organizations:
+  allow_user_creation: true
+  default_max_members: 50
+  default_max_projects: 200
+  invitation_expire_hours: 72
+  max_orgs_per_user: 20
+rca:
+  llm:
+    confidence_boost: 0.15
+    default_provider: ollama
+    enabled: true
+    max_context_tokens: 3000
+  lookback_days: 14
+  max_sessions_per_analysis: 10
+  min_confidence_auto: 0.6
+scheduled_reports:
+  enabled: true
+  jobs:
+  - description: Weekly cost summary report
+    name: weekly-cost-report
+    notify:
+      email: false
+      email_to: admin@example.com
+      slack: false
+    report_format: pdf
+    schedule: 0 9 * * 1
+  - description: Daily operations cost report
+    name: daily-ops-report
+    notify:
+      email: false
+      slack: false
+    report_format: pdf
+    schedule: 0 18 * * 1-5

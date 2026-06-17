@@ -1,0 +1,116 @@
+# ============================================================================
+# AI Cost Control Expert — Demo Docker Compose
+# 一键启动演示环境: 后端 + 前端 + Redis + 自动种子数据
+# ============================================================================
+# 启动:
+#   docker compose -f docker-compose.demo.yml up -d
+#   docker compose -f docker-compose.demo.yml logs -f backend
+#
+# 访问:
+#   前端仪表盘:  http://localhost
+#   API Swagger: http://localhost:8000/docs
+#   健康检查:    http://localhost:8000/health
+# ============================================================================
+
+services:
+  # ── Redis: 缓存 ──────────────────────────────────────────────────────────
+  redis:
+    image: redis:7.4-alpine
+    container_name: cost-control-demo-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - demo_redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - demo-net
+
+  # ── Backend: FastAPI ──────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cost-control-backend:demo
+    container_name: cost-control-demo-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - demo_backend_data:/app/data
+      - demo_backend_reports:/app/reports
+    environment:
+      # 运行时
+      - COST_CONTROL_DB_PATH=/app/data/cost_control.db
+      - COST_CONTROL_LOG_FILE=/app/data/cost_control.log
+      - COST_CONTROL_ENV=demo
+      - COST_CONTROL_API_HOST=0.0.0.0
+      - COST_CONTROL_API_PORT=8000
+      - COST_CONTROL_LOG_LEVEL=INFO
+      - COST_CONTROL_CACHE_L2_URL=redis://redis:6379/0
+      # 演示模式: 自动播种 14 天模拟数据
+      - SEED_DEMO_DATA=true
+      # CORS (允许前端访问)
+      - COST_CONTROL_CORS_ORIGINS=http://localhost
+      # 数据库
+      - DATABASE_URL=${DATABASE_URL:-}
+      # API Keys (可选)
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - demo-net
+
+  # ── Frontend: React SPA + Nginx ──────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: cost-control-frontend:demo
+    container_name: cost-control-demo-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - demo-net
+
+networks:
+  demo-net:
+    name: cost_control_demo_net
+    driver: bridge
+
+volumes:
+  demo_redis_data:
+    name: cost_control_demo_redis
+  demo_backend_data:
+    name: cost_control_demo_backend
+  demo_backend_reports:
+    name: cost_control_demo_reports

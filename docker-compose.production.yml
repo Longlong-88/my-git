@@ -1,0 +1,162 @@
+# ============================================================================
+# AI Cost Control Expert — Production Docker Compose
+# Usage:
+#   docker compose -f docker-compose.production.yml up -d
+#   docker compose -f docker-compose.production.yml logs -f api
+# ============================================================================
+
+services:
+  # ── FastAPI Application Service ────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cost-control:production
+    container_name: cost-control-api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - cost_control_data:/app/data
+      - cost_control_reports:/app/reports
+    environment:
+      - COST_CONTROL_DB_PATH=/app/data/cost_control.db
+      - COST_CONTROL_LOG_FILE=/app/data/cost_control.log
+      - DATABASE_URL=${DATABASE_URL:-}
+      - COST_CONTROL_ENV=production
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      - COST_CONTROL_LOG_LEVEL=${COST_CONTROL_LOG_LEVEL:-INFO}
+      - COST_CONTROL_API_HOST=0.0.0.0
+      - COST_CONTROL_API_PORT=8000
+      - COST_CONTROL_CACHE_L2_URL=${REDIS_URL:-redis://redis:6379/0}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - cost-control-net
+
+  # ── PostgreSQL Database ─────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: cost-control-postgres
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=${PG_USER:-costcontrol}
+      - POSTGRES_PASSWORD=${PG_PASSWORD:-costcontrol}
+      - POSTGRES_DB=${PG_DB:-costcontrol}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-costcontrol} -d ${PG_DB:-costcontrol}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+    networks:
+      - cost-control-net
+
+  # ── Redis Cache ────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7.4-alpine
+    container_name: cost-control-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command:
+      - redis-server
+      - --appendonly yes
+      - --maxmemory 256mb
+      - --maxmemory-policy allkeys-lru
+      - --save 900 1
+      - --save 300 10
+      - --save 60 10000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+          cpus: "0.5"
+    networks:
+      - cost-control-net
+
+  # ── Nginx Frontend (React SPA + 反向代理) ─────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: cost-control-frontend:production
+    container_name: cost-control-frontend
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+        reservations:
+          memory: 64M
+          cpus: "0.25"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - cost-control-net
+
+networks:
+  cost-control-net:
+    name: cost_control_network_prod
+    driver: bridge
+
+volumes:
+  cost_control_data:
+    name: cost_control_data_prod
+  cost_control_reports:
+    name: cost_control_reports_prod
+  postgres_data:
+    name: postgres_data_prod
+  redis_data:
+    name: redis_data_prod

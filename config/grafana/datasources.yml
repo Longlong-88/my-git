@@ -1,0 +1,21 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Grafana 数据源配置 — AI Cost Control Expert
+# ═══════════════════════════════════════════════════════════════════════════════
+# 此文件挂载到 Grafana 容器的 provisioning 目录。
+# 参见: https://grafana.com/docs/grafana/latest/administration/provisioning/
+# ═══════════════════════════════════════════════════════════════════════════════
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+    jsonData:
+      timeInterval: "15s"
+      queryTimeout: "30s"
+      httpMethod: "POST"
+      exemplarTraceIdDestinations: []

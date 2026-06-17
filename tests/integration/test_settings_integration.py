@@ -1,0 +1,125 @@
+"""Integration tests for the Settings management REST API endpoints.
+
+Uses FastAPI TestClient with a temporary database to verify the settings
+router is registered and responds correctly.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import tempfile
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def client():
+    """Create a FastAPI TestClient with an isolated temp DB."""
+    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    db_path = tmp.name
+    tmp.close()
+
+    _prev_db_path = os.environ.get("COST_CONTROL_DB_PATH")
+    _prev_env = os.environ.get("COST_CONTROL_ENV")
+    os.environ["COST_CONTROL_DB_PATH"] = db_path
+    os.environ["COST_CONTROL_ENV"] = "dev"
+
+    from src.core.database import reset_db
+    reset_db()
+
+    from src.api import create_app
+    app = create_app()
+    with TestClient(app) as tc:
+        yield tc
+
+    reset_db()
+    if _prev_db_path is not None:
+        os.environ["COST_CONTROL_DB_PATH"] = _prev_db_path
+    else:
+        os.environ.pop("COST_CONTROL_DB_PATH", None)
+    if _prev_env is not None:
+        os.environ["COST_CONTROL_ENV"] = _prev_env
+    else:
+        os.environ.pop("COST_CONTROL_ENV", None)
+    with contextlib.suppress(PermissionError, OSError):
+        Path(db_path).unlink(missing_ok=True)
+
+
+class TestSettingsGetEndpoints:
+
+    def test_get_full_config_returns_200(self, client):
+        resp = client.get("/api/v1/settings")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["env"] == "dev"
+        assert "config" in data
+        assert "config_hash" in data
+        assert "loaded_at" in data
+
+    def test_get_full_config_masks_secrets(self, client):
+        resp = client.get("/api/v1/settings")
+        data = resp.json()
+        # All values in the config should be plain (no !enc: prefix exposed)
+        config = data["config"]
+        for section in config.values():
+            if isinstance(section, dict):
+                for val in section.values():
+                    if isinstance(val, str):
+                        assert not val.startswith("!enc:")
+
+    def test_get_config_section(self, client):
+        resp = client.get("/api/v1/settings/database")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["section"] == "database"
+        assert "data" in data
+        assert "path" in data["data"]
+
+    def test_get_nonexistent_section_returns_empty(self, client):
+        resp = client.get("/api/v1/settings/nonexistent_xyz")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["section"] == "nonexistent_xyz"
+        assert data["data"] == {}
+
+
+class TestSettingsReloadEndpoint:
+
+    def test_reload_returns_200(self, client):
+        resp = client.post("/api/v1/settings/reload")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["success"] is True
+        assert "config_hash" in data
+
+
+class TestSettingsHistoryEndpoint:
+
+    def test_history_returns_200(self, client):
+        # First save a version
+        client.post("/api/v1/settings/save-version?comment=integration-test")
+        resp = client.get("/api/v1/settings/history?limit=5")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "versions" in data
+        assert "total" in data
+        assert data["total"] >= 1
+
+
+class TestSettingsRollbackEndpoint:
+
+    def test_rollback_without_confirm_returns_400(self, client):
+        resp = client.post("/api/v1/settings/rollback/1")
+        assert resp.status_code == 400
+        data = resp.json()
+        assert data["success"] is False
+        assert "confirm" in data["message"].lower()
+
+    def test_rollback_nonexistent_version(self, client):
+        resp = client.post("/api/v1/settings/rollback/99999", json={"confirm": True})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["success"] is False

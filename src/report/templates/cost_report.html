@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI Cost Control Report — {{ generated_at[:10] }}</title>
+<style>
+  /* ── Apple-Design Reset & Typography ──────────────────────────── */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text",
+                 "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    color: #1d1d1f;
+    background: #ffffff;
+    padding: 48px 56px;
+    font-size: 17px;
+    line-height: 1.47;
+    letter-spacing: -0.022em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Header ───────────────────────────────────────────────────── */
+  h1 {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                 "Segoe UI", Roboto, sans-serif;
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    margin-bottom: 4px;
+    color: #1d1d1f;
+  }
+
+  .subtitle {
+    color: #7a7a7a;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: -0.016em;
+    margin-bottom: 40px;
+  }
+
+  /* ── KPI Cards ────────────────────────────────────────────────── */
+  .kpi-grid {
+    display: flex;
+    gap: 17px;
+    margin-bottom: 48px;
+  }
+
+  .kpi-card {
+    flex: 1;
+    border: 1px solid #e0e0e0;
+    border-radius: 18px;
+    padding: 24px;
+    text-align: center;
+    background: #ffffff;
+  }
+
+  .kpi-label {
+    font-size: 12px;
+    color: #7a7a7a;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .kpi-value {
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #1d1d1f;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  }
+
+  .kpi-suffix {
+    font-size: 14px;
+    color: #7a7a7a;
+    font-weight: 400;
+  }
+
+  /* ── Section Headers ──────────────────────────────────────────── */
+  h2 {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #1d1d1f;
+    border-bottom: 2px solid #0066cc;
+    padding-bottom: 8px;
+    margin: 40px 0 17px 0;
+  }
+
+  /* ── Tables ───────────────────────────────────────────────────── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 24px;
+    border: 1px solid #e0e0e0;
+    border-radius: 11px;
+    overflow: hidden;
+  }
+
+  th {
+    background: #f5f5f7;
+    text-align: left;
+    padding: 12px 17px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #7a7a7a;
+    border-bottom: 1px solid #e0e0e0;
+  }
+
+  td {
+    padding: 12px 17px;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: -0.016em;
+    color: #1d1d1f;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  /* ── Badges — Pill Style ──────────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+
+  .badge-high {
+    background: rgba(255, 59, 48, 0.08);
+    color: #ff3b30;
+  }
+
+  .badge-medium {
+    background: rgba(255, 149, 0, 0.08);
+    color: #f59e0b;
+  }
+
+  .badge-low {
+    background: rgba(0, 102, 204, 0.08);
+    color: #0066cc;
+  }
+
+  /* ── Metrics Table ────────────────────────────────────────────── */
+  .metric-table td:first-child {
+    font-weight: 500;
+    color: #7a7a7a;
+    width: 280px;
+  }
+
+  .metric-table td:last-child {
+    font-weight: 600;
+    color: #1d1d1f;
+  }
+
+  /* ── Footer ───────────────────────────────────────────────────── */
+  .footer {
+    margin-top: 48px;
+    padding-top: 17px;
+    border-top: 1px solid #e0e0e0;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: #7a7a7a;
+  }
+
+  /* ── Print / PDF ──────────────────────────────────────────────── */
+  @page {
+    size: A4;
+    margin: 20mm;
+    @bottom-center {
+      content: "AI Cost Control Expert — Page " counter(page) " of " counter(pages);
+      font-family: "Inter", -apple-system, sans-serif;
+      font-size: 9px;
+      color: #7a7a7a;
+    }
+  }
+
+  /* ── No-data placeholder ──────────────────────────────────────── */
+  .empty-state {
+    color: #7a7a7a;
+    font-size: 14px;
+    font-style: italic;
+    padding: 17px 0;
+  }
+</style>
+</head>
+<body>
+
+<h1>AI Cost Control Report</h1>
+<div class="subtitle">Period: {{ period.start }} to {{ period.end }} &nbsp;|&nbsp; Generated: {{ generated_at }}</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Cost</div>
+    <div class="kpi-value">&yen;{{ "%.4f"|format(kpi.total_cost_rmb) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Sessions</div>
+    <div class="kpi-value">{{ kpi.total_sessions }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Tokens</div>
+    <div class="kpi-value">{{ "{:,}".format(kpi.total_tokens) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Efficiency</div>
+    <div class="kpi-value">{{ kpi.avg_tokens_per_rmb }}<span class="kpi-suffix"> tok/RMB</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Projects</div>
+    <div class="kpi-value">{{ kpi.total_projects }}</div>
+  </div>
+</div>
+
+<!-- Cost Trends -->
+<h2>Cost Trends</h2>
+<table class="metric-table">
+  <tr><td>Direction</td><td>{{ trend.get("direction", "stable").title() }}</td></tr>
+  <tr><td>Daily Slope</td><td>{{ "%.6f"|format(trend.get("daily_slope_rmb", 0)) }} RMB/day</td></tr>
+  <tr><td>Volatility</td><td>{{ "%.2f"|format(trend.get("volatility", 0) * 100) }}%</td></tr>
+</table>
+
+<!-- Monthly Projection -->
+<h2>Monthly Projection</h2>
+<table class="metric-table">
+  <tr><td>Projected Monthly Cost</td><td>&yen;{{ "%.4f"|format(projection.get("projected_monthly_rmb", 0)) }}</td></tr>
+  <tr><td>Low Estimate (95% CI)</td><td>&yen;{{ "%.4f"|format(projection.get("confidence_low", 0)) }}</td></tr>
+  <tr><td>High Estimate (95% CI)</td><td>&yen;{{ "%.4f"|format(projection.get("confidence_high", 0)) }}</td></tr>
+</table>
+
+<!-- Savings Summary -->
+<h2>Savings Summary</h2>
+<table class="metric-table">
+  <tr><td>Total Spend</td><td>&yen;{{ "%.4f"|format(savings.total_spend_rmb) }}</td></tr>
+  <tr><td>Potential Savings</td><td>&yen;{{ "%.4f"|format(savings.total_potential_savings_rmb) }}</td></tr>
+  <tr><td>Savings Rate</td><td>{{ "%.1f"|format(savings.savings_rate * 100) }}%</td></tr>
+</table>
+
+<!-- Auto-Apply Stats -->
+<h2>Auto-Apply Stats</h2>
+<table class="metric-table">
+  <tr><td>Total Findings</td><td>{{ apply_stats.total_logs }}</td></tr>
+  <tr><td>Applied</td><td>{{ apply_stats.applied_count }}</td></tr>
+  <tr><td>Unapplied</td><td>{{ apply_stats.unapplied_count }}</td></tr>
+  <tr><td>Applied Savings</td><td>&yen;{{ "%.4f"|format(apply_stats.total_applied_savings) }}</td></tr>
+  <tr><td>Pending Savings</td><td>&yen;{{ "%.4f"|format(apply_stats.total_pending_savings) }}</td></tr>
+</table>
+
+<!-- Top Recommendations -->
+<h2>Top Recommendations</h2>
+{% if recommendations %}
+<table>
+  <tr><th>Priority</th><th>Title</th><th>Category</th><th>Est. Savings</th></tr>
+  {% for r in recommendations %}
+  <tr>
+    <td><span class="badge badge-{{ r.priority }}">{{ r.priority.upper() }}</span></td>
+    <td>{{ r.title }}</td>
+    <td>{{ r.category }}</td>
+    <td>&yen;{{ "%.4f"|format(r.potential_savings) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty-state">No recommendations available yet. Run an analysis cycle to generate them.</p>
+{% endif %}
+
+<!-- Project Breakdown -->
+<h2>Project Breakdown</h2>
+{% if projects %}
+<table>
+  <tr><th>Project</th><th>Total Cost</th><th>Sessions</th><th>Cost Share</th><th>Saved</th></tr>
+  {% for p in projects %}
+  <tr>
+    <td>{{ p.project }}</td>
+    <td>&yen;{{ "%.4f"|format(p.total_cost) }}</td>
+    <td>{{ p.sessions }}</td>
+    <td>{{ "%.1f"|format(p.cost_share * 100) if p.cost_share else "—" }}%</td>
+    <td>&yen;{{ "%.4f"|format(p.cost_saved) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="empty-state">No project data yet.</p>
+{% endif %}
+
+<div class="footer">Generated by AI Cost Control Expert &nbsp;|&nbsp; {{ generated_at }}</div>
+
+</body>
+</html>

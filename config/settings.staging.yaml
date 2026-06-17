@@ -1,0 +1,20 @@
+# ────────────────────────────────────────────────────────────────────────────
+# AI Cost Control Expert — Staging Environment Overrides
+# ────────────────────────────────────────────────────────────────────────────
+# Merged on top of settings.yaml when COST_CONTROL_ENV=staging.
+# Used for pre-production validation; mirrors prod config with relaxed limits.
+# ────────────────────────────────────────────────────────────────────────────
+
+logging:
+  level: "INFO"
+
+notifications:
+  slack:
+    enabled: true
+  email:
+    enabled: false
+
+cache:
+  l2:
+    enabled: true
+    host: "redis-staging.internal"

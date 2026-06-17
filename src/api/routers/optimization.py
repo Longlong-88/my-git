@@ -1,0 +1,211 @@
+"""优化端点：规则 CRUD、检测日志、规则测试、自动应用和节省统计。
+
+所有业务逻辑（验证、种子保护、模板管理）委托给
+``OptimizationService``，使路由处理函数保持精简。
+"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
+
+from src.analysis.auto_apply import auto_apply_recommendations, get_auto_apply_candidates
+from src.api.dependencies import get_db, get_optimization_service
+from src.core.database import Database
+from src.core.rate_limiter import rate_limit
+from src.data.queries import get_auto_apply_summary, get_savings_by_rule_type
+from src.schemas import (
+    MessageResponse,
+    OptimizationLogItem,
+    RuleCreate,
+    RuleItem,
+    RuleTemplate,
+    RuleTestResult,
+    RuleUpdate,
+)
+from src.services.optimization_service import (
+    RULE_TEMPLATES,
+    OptimizationService,
+    OptimizationServiceError,
+)
+
+router = APIRouter()
+
+
+def _map_service_error(exc: OptimizationServiceError) -> HTTPException:
+    """Map a service-level error to the appropriate HTTPException."""
+    msg = str(exc)
+    if "already exists" in msg or "already taken" in msg:
+        return HTTPException(status_code=409, detail=msg)
+    if "Seed rules" in msg:
+        return HTTPException(status_code=403, detail=msg)
+    if "not found" in msg:
+        return HTTPException(status_code=404, detail=msg)
+    if "severity must be" in msg:
+        return HTTPException(status_code=422, detail=msg)
+    return HTTPException(status_code=422, detail=msg)
+
+
+# ── Read ─────────────────────────────────────────────────────────────────────
+
+@router.get("/optimization/rules", response_model=list[RuleItem])
+def api_rules(svc: OptimizationService = Depends(get_optimization_service), _rate: None = Depends(rate_limit("optimization"))):
+    records = svc.list_rules()
+    return [RuleItem(**r) for r in records]
+
+
+@router.get("/optimization/rules/templates", response_model=list[RuleTemplate])
+def api_rule_templates(_rate: None = Depends(rate_limit("optimization"))):
+    return [RuleTemplate(**t) for t in RULE_TEMPLATES]
+
+
+@router.get("/optimization/rules/custom")
+def api_custom_rules(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization"))):
+    rows = db.fetch_all(
+        "SELECT * FROM optimization_rules WHERE id > 8 ORDER BY created_at DESC"
+    )
+    return [dict(r) for r in rows]
+
+
+@router.get("/optimization/rules/check-name")
+def api_rule_check_name(name: str = Query(...), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization"))):
+    row = db.get_rule_by_name(name)
+    return {"exists": row is not None}
+
+
+@router.get("/optimization/log", response_model=list[OptimizationLogItem])
+def api_optimization_log(
+    limit: int = Query(50, ge=1, le=500),
+    svc: OptimizationService = Depends(get_optimization_service),
+    _rate: None = Depends(rate_limit("optimization")),
+):
+    records = svc.get_log(limit=limit)
+    return [OptimizationLogItem(**r) for r in records]
+
+
+# ── Create ──────────────────────────────────────────────────────────────────
+
+@router.post("/optimization/rules", response_model=RuleItem, status_code=201)
+def api_rule_create(
+    body: RuleCreate,
+    svc: OptimizationService = Depends(get_optimization_service),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    try:
+        result = svc.create_rule(
+            rule_name=body.rule_name,
+            rule_type=body.rule_type,
+            condition_sql=body.condition_sql,
+            threshold=body.threshold,
+            suggestion=body.suggestion,
+            severity=body.severity,
+        )
+        return RuleItem(**result)
+    except OptimizationServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+# ── Update ──────────────────────────────────────────────────────────────────
+
+@router.put("/optimization/rules/{rule_id}", response_model=RuleItem)
+def api_rule_update(
+    rule_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    body: RuleUpdate,
+    svc: OptimizationService = Depends(get_optimization_service),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    try:
+        update_kwargs = body.model_dump(exclude_none=True)
+        result = svc.update_rule(rule_id, **update_kwargs)
+        return RuleItem(**result)
+    except OptimizationServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+# ── Delete ──────────────────────────────────────────────────────────────────
+
+@router.delete("/optimization/rules/{rule_id}", response_model=MessageResponse)
+def api_rule_delete(
+    rule_id: int = Path(..., ge=1, le=2_147_483_647),
+    svc: OptimizationService = Depends(get_optimization_service),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    try:
+        svc.delete_rule(rule_id)
+        return MessageResponse(detail=f"Rule {rule_id} deleted")
+    except OptimizationServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+# ── Toggle ──────────────────────────────────────────────────────────────────
+
+@router.put("/optimization/rules/{rule_id}/toggle", response_model=RuleItem)
+def api_rule_toggle(
+    rule_id: int = Path(..., ge=1, le=2_147_483_647),
+    enabled: bool = Query(...),
+    svc: OptimizationService = Depends(get_optimization_service),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    try:
+        result = svc.toggle_rule(rule_id, enabled)
+        return RuleItem(**result)
+    except OptimizationServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+# ── Test ────────────────────────────────────────────────────────────────────
+
+@router.post("/optimization/rules/test", response_model=RuleTestResult)
+def api_rule_test(
+    body: RuleCreate,
+    svc: OptimizationService = Depends(get_optimization_service),
+    _rate: None = Depends(rate_limit("optimization")),
+):
+    result = svc.test_rule({
+        "condition_sql": body.condition_sql,
+        "threshold": body.threshold,
+        "suggestion": body.suggestion,
+        "rule_name": body.rule_name,
+        "severity": body.severity,
+    })
+    return RuleTestResult(**result)
+
+
+# ── Savings & Auto-Apply ──────────────────────────────────────────────────
+
+
+@router.get("/optimization/savings-by-type")
+def api_savings_by_rule_type(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization"))):
+    df = get_savings_by_rule_type(db)
+    return df.to_dict("records") if not df.empty else []
+
+
+@router.get("/optimization/auto-apply-summary")
+def api_auto_apply_summary(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization"))):
+    return get_auto_apply_summary(db)
+
+
+@router.get("/optimization/auto-apply-candidates")
+def api_auto_apply_candidates(
+    threshold: float | None = Query(None),
+    db: Database = Depends(get_db),
+    _rate: None = Depends(rate_limit("optimization")),
+):
+    return get_auto_apply_candidates(db, threshold=threshold)
+
+
+@router.post("/optimization/auto-apply")
+def api_auto_apply(
+    threshold: float | None = Body(None),
+    dry_run: bool = Body(False),
+    db: Database = Depends(get_db),
+    _rate: None = Depends(rate_limit("auto_apply")),
+):
+    return auto_apply_recommendations(db, threshold=threshold, dry_run=dry_run)
+
+
+@router.post("/optimization/log/{log_id}/mark-applied")
+def api_mark_optimization_applied(log_id: int = Path(..., ge=1, le=2_147_483_647), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization_write"))):
+    ok = db.mark_optimization_applied(log_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail=f"日志条目 {log_id} 未找到或已应用")
+    return {"id": log_id, "applied": True}
