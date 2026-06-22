@@ -1,0 +1,289 @@
+# ============================================================================
+# AI Cost Control Expert — 生产环境 Docker Compose 编排
+# ============================================================================
+# 包含: HTTPS 反向代理 (Nginx) + API (FastAPI) + Redis + 可观测性
+# ============================================================================
+#
+# 前置条件:
+#   1. 复制 .env.production.example → .env.production 并填写实际值
+#   2. 生成 SSL 证书并放入 nginx/ssl/ 目录
+#   3. 修改 server_name 为实际域名
+#
+# 部署:
+#   docker compose -f docker-compose.prod.yml up -d
+#   docker compose -f docker-compose.prod.yml logs -f
+#
+# 停止:
+#   docker compose -f docker-compose.prod.yml down
+# ============================================================================
+
+services:
+  # ── Redis: 状态缓存 & 速率限制后端 ────────────────────────────────────────
+  redis:
+    image: redis:7.4-alpine
+    container_name: cc-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+      --loglevel warning
+      --requirepass ${REDIS_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - cc-net
+
+  # ── Backend: FastAPI ───────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cost-control-backend:${IMAGE_TAG:-latest}
+    container_name: cc-backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - backend_data:/app/data
+      - backend_reports:/app/reports
+      - ./config:/app/config:ro
+    environment:
+      - COST_CONTROL_ENV=production
+      - COST_CONTROL_API_HOST=0.0.0.0
+      - COST_CONTROL_API_PORT=8000
+      - COST_CONTROL_LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - COST_CONTROL_LOG_FILE=/app/data/cost_control.log
+      # 数据库 (PostgreSQL 生产环境)
+      - DATABASE_URL=${DATABASE_URL}
+      - COST_CONTROL_DB_PATH=${DB_PATH:-/app/data/cost_control.db}
+      # Redis
+      - COST_CONTROL_CACHE_L2_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
+      - COST_CONTROL_CACHE_L2_ENABLED=true
+      # LLM API Keys
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # 通知
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      - COST_ALERT_EMAIL_USER=${COST_ALERT_EMAIL_USER:-}
+      - COST_ALERT_EMAIL_PASS=${COST_ALERT_EMAIL_PASS:-}
+      # 安全
+      - COST_CONTROL_ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
+      - COST_CONTROL_AUTH_ALGORITHM=${AUTH_ALGORITHM:-RS256}
+      - COST_CONTROL_CORS_ORIGINS=${CORS_ORIGINS:-https://costcontrol.cc}
+      # 可观测性
+      - COST_CONTROL_SENTRY_DSN=${SENTRY_DSN:-}
+      - COST_CONTROL_PROMETHEUS_PORT=9090
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "2.0"
+        reservations:
+          memory: 512M
+          cpus: "1.0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - cc-net
+
+  # ── Frontend: React SPA + Nginx ───────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: cost-control-frontend:${IMAGE_TAG:-latest}
+    container_name: cc-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+        reservations:
+          memory: 128M
+          cpus: "0.25"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - cc-net
+
+  # ── Nginx: HTTPS 反向代理 ─────────────────────────────────────────────────
+  nginx:
+    image: nginx:1.28-alpine
+    container_name: cc-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/www:/var/www/certbot:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:80/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - cc-net
+
+  # ── Prometheus: 指标采集 ──────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v3.10
+    container_name: cc-prometheus
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--storage.tsdb.retention.size=5GB"
+      - "--web.enable-lifecycle"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+          cpus: "0.5"
+    networks:
+      - cc-net
+
+  # ── Grafana: 可视化仪表盘 ─────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:11.8.4
+    container_name: cc-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/datasources.yml:/etc/grafana/provisioning/datasources/default.yml:ro
+      - ./config/grafana/dashboards:/etc/grafana/provisioning/dashboards/dashboards:ro
+      - ./config/grafana/provisioning/dashboards/default.yml:/etc/grafana/provisioning/dashboards/default.yml:ro
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_SERVER_ROOT_URL=https://${DOMAIN:-costcontrol.cc}/grafana
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ALERTING_ENABLED=true
+      - GF_UNIFIED_ALERTING_ENABLED=true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+    networks:
+      - cc-net
+
+  # ── Sentry (可选): 错误追踪 Self-Hosted ───────────────────────────────────
+  # sentry:
+  #   image: sentry:25.6.0
+  #   ...
+
+networks:
+  cc-net:
+    name: cost_control_prod_network
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: cc-prod
+
+volumes:
+  redis_data:
+    name: cc_redis_data
+  backend_data:
+    name: cc_backend_data
+  backend_reports:
+    name: cc_backend_reports
+  nginx_logs:
+    name: cc_nginx_logs
+  prometheus_data:
+    name: cc_prometheus_data
+  grafana_data:
+    name: cc_grafana_data

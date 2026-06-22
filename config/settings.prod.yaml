@@ -1,26 +1,229 @@
-# ────────────────────────────────────────────────────────────────────────────
-# AI Cost Control Expert — Production Environment Overrides
-# ────────────────────────────────────────────────────────────────────────────
-# Merged on top of settings.yaml when COST_CONTROL_ENV=prod.
-# Security-sensitive: avoid storing secrets here — use !enc: encryption
-# or environment variables (COST_CONTROL_* / *_ENV references).
-# ────────────────────────────────────────────────────────────────────────────
+# ============================================================================
+# AI Cost Control Expert — 生产环境配置
+# ============================================================================
+# 使用方式:
+#   1. 设置环境变量 COST_CONTROL_ENV=production (或 stg / prod)
+#   2. 环境变量 COST_CONTROL_* 会自动覆盖以下对应值
+#   3. 敏感信息 (密钥/密码) 必须通过环境变量传入，禁止写入此文件
+# ============================================================================
 
 database:
-  url: ""                            # Override with COST_CONTROL_DB_URL in .env
-  echo_sql: false
+  url: ""                                # 生产环境必须使用 PostgreSQL (通过 DATABASE_URL 环境变量)
+  path: data/cost_control.db
+  wal_mode: false                        # PostgreSQL 不需要 WAL 模式
+  busy_timeout_ms: 30000
+  pool_size: 20                          # 生产环境连接池更大
+  pool_pre_ping: true
+  echo_sql: false                        # 生产环境关闭 SQL 日志
+  statement_timeout_ms: 30000
+  deadlock_retry_max: 3
+  deadlock_retry_base_ms: 100
+  retention:
+    enabled: true                        # 生产环境启用自动清理
+    retention_days: 90
+    archive_enabled: true                # 归档后删除
+    archive_dir: data/archive
+    cleanup_interval_hours: 24
+
+ollama:
+  host: "http://localhost:11434"
+  model: "deepseek-8b"
+  timeout: 60
+
+deepseek_api:
+  base_url: "https://api.deepseek.com"
+  api_key_env: "DEEPSEEK_API_KEY"
+  timeout: 120
+
+model_router:
+  local_threshold: 0.30
+  flash_threshold: 0.70
+  conservative_mode: true                # 生产环境保守路由，优先低成本模型
+
+hooks:
+  post_tool_use:
+    batch_size: 20
+    max_latency_ms: 3000
+  stop:
+    transcript_parse_timeout: 30
+  session_end:
+    auto_report_every_n_sessions: 25
+
+optimization:
+  anomaly_zscore_threshold: 3.0          # 生产环境阈值更严格，减少误报
+  learning_window_days: 60
+  auto_apply_threshold: 0.85
+
+dashboard:
+  host: "localhost"
+  port: 8501
+  theme: "light"
+  refresh_interval_seconds: 60
 
 logging:
-  level: "WARNING"
+  level: "INFO"                          # 生产默认 INFO，DEBUG 仅在排查时临时开启
+  file: "data/cost_control.log"
+  max_size_mb: 50                        # 生产日志更大
+  backup_count: 10
+
+budgets:
+  default_monthly_limit_rmb: 500.0
+  default_warning_pct: 80.0
+  default_critical_pct: 100.0
+  auto_create_global_budget: true
+  check_on_every_session: true
+  alert_cooldown_minutes: 120            # 告警冷却 2 小时
 
 notifications:
+  console:
+    enabled: true
+    min_level: "warning"
   slack:
-    enabled: true
-    channel: "#cost-alerts-prod"
+    enabled: true                        # 生产环境启用 Slack
+    webhook_url_env: "SLACK_WEBHOOK_URL"
+    min_level: "critical"
+    channel: "#cost-alerts"
+    bot_name: "Cost Control Bot"
   email:
+    enabled: true                        # 生产环境启用邮件
+    smtp_host: "smtp.example.com"
+    smtp_port: 587
+    smtp_use_tls: true
+    username_env: "COST_ALERT_EMAIL_USER"
+    password_env: "COST_ALERT_EMAIL_PASS"
+    from_addr: "alerts@costcontrol.cc"
+    to_addrs: "admin@costcontrol.cc"
+    min_level: "warning"
+  daily_spike:
     enabled: true
+    threshold_multiplier: 2.5            # 生产环境更敏感
+    lookback_days: 14
+
+advanced_analytics:
+  forecast_window_days: 60               # 生产更长的预测窗口
+  period_comparison:
+    default_period: "month"
+  anomaly_detection:
+    methods: ["zscore", "iqr", "moving_avg"]
+    ensemble_min_methods: 2
+  cost_attribution:
+    top_n_dimensions: 15
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  docs_url: "/docs"
+  request_timeout_seconds: 30            # 全局超时
+  slow_request_ms: 500                   # 慢请求检测更严格
+  idempotency_ttl_seconds: 86400
+  idempotency_max_entries: 2048
+  max_request_size_bytes: 10485760
+  path_timeouts:
+    /api/v1/analysis/anomalies: 60
+    /api/v1/analysis/run-cycle: 120
+    /api/v1/chat/ask: 45
 
 cache:
+  enabled: true
+  l1:
+    max_size: 2048
+    default_ttl_seconds: 300
   l2:
+    enabled: true                        # 生产环境启用 Redis L2 缓存
+    url: ""
+    host: "redis"
+    port: 6379
+    db: 0
+    password: ""
+    ssl: false
+    default_ttl_seconds: 3600
+    connection_pool_size: 20
+    connection_timeout_seconds: 5
+    socket_keepalive: true
+    retry_max_attempts: 5
+  warmup:
     enabled: true
-    host: "redis-prod.internal"
+    keys: ["model_pricing", "active_rules"]
+  circuit_breaker:
+    failure_threshold: 3                 # 生产环境更快熔断
+    recovery_timeout_seconds: 60
+  null_cache_ttl_seconds: 60
+  ttl_jitter_pct: 0.1
+  monitoring:
+    slow_threshold_ms: 50
+    hit_rate_alert_threshold: 0.6
+    latency_window_size: 2000
+
+auth:
+  algorithm: "RS256"                     # 生产环境必须 RS256
+  key_dir: "config/auth"
+  active_kid: ""
+  access_token_expire_minutes: 15
+  refresh_token_expire_minutes: 10080
+  bcrypt_rounds: 12
+  rate_limits:
+    login: 5
+    register: 3
+    refresh: 10
+    me: 60
+  lockout:
+    max_failed_attempts: 5
+    lockout_minutes: 30                  # 生产环境锁定时间更长
+
+organizations:
+  allow_user_creation: true
+  default_max_members: 50
+  default_max_projects: 200
+  invitation_expire_hours: 72
+  max_orgs_per_user: 20
+
+scheduled_reports:
+  enabled: true
+  jobs:
+    - name: "weekly-cost-report"
+      schedule: "0 9 * * 1"
+      report_format: "pdf"
+      description: "每周成本汇总报告"
+      notify:
+        slack: true
+        email: true
+        email_to: "admin@costcontrol.cc"
+    - name: "daily-ops-report"
+      schedule: "0 18 * * 1-5"
+      report_format: "pdf"
+      description: "每日运营成本报告"
+      notify:
+        slack: false
+        email: true
+        email_to: "admin@costcontrol.cc"
+
+agent:
+  auto_approve_threshold: 0.90           # 生产环境更保守
+  max_actions_per_plan: 10
+  llm:
+    enabled: true
+    default_provider: "deepseek_api"
+    max_context_tokens: 4000
+
+rca:
+  lookback_days: 14
+  min_confidence_auto: 0.7               # 生产环境更高要求
+  max_sessions_per_analysis: 15
+  llm:
+    enabled: true
+    default_provider: "deepseek_api"
+    confidence_boost: 0.15
+    max_context_tokens: 3000
+
+monitoring:
+  prometheus:
+    enabled: true
+    metrics_port: 9090
+  grafana:
+    dashboard_dir: "config/grafana/dashboards/"
+  sentry:
+    enabled: true                        # 生产环境启用
+    dsn: ""                              # 通过环境变量传入
+    traces_sample_rate: 0.05             # 生产环境只采样 5%
+    profiles_sample_rate: 0.01
+    environment: "production"
