@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -81,7 +81,7 @@ def get_effective_plan(db: Session, user_id: int) -> SubscriptionPlanModel:
 
     if sub:
         # 检查订阅是否已过期
-        if sub.status == "active" and sub.current_period_end.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        if sub.status == "active" and sub.current_period_end.replace(tzinfo=UTC) < datetime.now(UTC):
             sub.status = "expired"
             db.commit()
 
@@ -107,7 +107,7 @@ def get_all_plans(db: Session) -> list[SubscriptionPlanModel]:
     return list(
         db.scalars(
             select(SubscriptionPlanModel)
-            .where(SubscriptionPlanModel.is_active == True)
+            .where(SubscriptionPlanModel.is_active.is_(True))
             .order_by(SubscriptionPlanModel.sort_order)
         ).all()
     )
@@ -201,7 +201,7 @@ def create_trial_subscription(db: Session, user_id: int) -> UserSubscriptionMode
     if existing:
         return existing
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     sub = UserSubscriptionModel(
         user_id=user_id,
         plan_id="pro",  # 试用 Pro 计划
@@ -220,7 +220,7 @@ def create_trial_subscription(db: Session, user_id: int) -> UserSubscriptionMode
 
 def assign_free_plan(db: Session, user_id: int) -> UserSubscriptionModel:
     """为用户分配免费计划。"""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     sub = UserSubscriptionModel(
         user_id=user_id,
         plan_id="free",
@@ -242,7 +242,7 @@ def cancel_subscription(db: Session, user_id: int) -> bool:
     if not sub:
         return False
     sub.status = "canceled"
-    sub.canceled_at = datetime.now(timezone.utc)
+    sub.canceled_at = datetime.now(UTC)
     sub.auto_renew = False
     db.commit()
     return True

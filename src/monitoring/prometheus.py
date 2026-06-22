@@ -278,7 +278,6 @@ def _patch_instrumentator_routing() -> None:
     """
     try:
         from prometheus_fastapi_instrumentator import routing
-        from starlette.routing import Route, Mount
 
         _original_get_route_name = routing._get_route_name
 

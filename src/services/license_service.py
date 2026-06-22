@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import jwt
@@ -81,7 +81,7 @@ def generate_license_key(
             "api_access": True,
         }
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": f"{customer_name} <{customer_email}>",
         "iat": now,
@@ -187,19 +187,17 @@ def verify_license_key(
 
     # 检查域名绑定
     bound_domains: list[str] = payload.get("bindings", {}).get("domains", [])
-    if bound_domains and current_domain:
-        if current_domain not in bound_domains:
-            raise LicenseValidationError(
-                f"域名 '{current_domain}' 未在许可证绑定列表中"
-            )
+    if bound_domains and current_domain and current_domain not in bound_domains:
+        raise LicenseValidationError(
+            f"域名 '{current_domain}' 未在许可证绑定列表中"
+        )
 
     # 检查 IP 绑定
     bound_ips: list[str] = payload.get("bindings", {}).get("ips", [])
-    if bound_ips and current_ip:
-        if not _ip_in_cidr_list(current_ip, bound_ips):
-            raise LicenseValidationError(
-                f"IP '{current_ip}' 未在许可证绑定范围内"
-            )
+    if bound_ips and current_ip and not _ip_in_cidr_list(current_ip, bound_ips):
+        raise LicenseValidationError(
+            f"IP '{current_ip}' 未在许可证绑定范围内"
+        )
 
     return payload
 
@@ -213,13 +211,13 @@ def verify_license_from_db(
 ) -> LicenseKeyModel:
     """从数据库验证 License Key — 额外检查吊销状态。"""
     # 先验证 JWT
-    payload = verify_license_key(public_key_pem, license_key, current_domain, current_ip)
+    verify_license_key(public_key_pem, license_key, current_domain, current_ip)
 
     # 检查数据库记录
     record = db.scalar(
         select(LicenseKeyModel).where(
             LicenseKeyModel.license_key == license_key,
-            LicenseKeyModel.is_active == True,
+            LicenseKeyModel.is_active.is_(True),
         )
     )
 
@@ -240,7 +238,7 @@ def revoke_license_key(db: Session, license_key: str, reason: str = "") -> bool:
         return False
 
     record.is_active = False
-    record.revoked_at = datetime.now(timezone.utc)
+    record.revoked_at = datetime.now(UTC)
     record.revoke_reason = reason or "手动吊销"
     db.commit()
     return True
@@ -251,7 +249,7 @@ def list_active_licenses(db: Session) -> list[LicenseKeyModel]:
     return list(
         db.scalars(
             select(LicenseKeyModel)
-            .where(LicenseKeyModel.is_active == True)
+            .where(LicenseKeyModel.is_active.is_(True))
             .order_by(LicenseKeyModel.expires_at.desc())
         ).all()
     )

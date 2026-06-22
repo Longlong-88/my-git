@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,9 +13,9 @@ class PlanResponse(BaseModel):
     plan_id: str = Field(..., description="计划标识符 (free/pro/team/enterprise)")
     name: str = Field(..., description="计划名称 (中文)")
     name_en: str = Field(..., description="计划名称 (英文)")
-    description: Optional[str] = Field(None, description="计划描述")
+    description: str | None = Field(None, description="计划描述")
     monthly_price_rmb: float = Field(..., description="月付价格 (人民币)")
-    annual_price_rmb: Optional[float] = Field(None, description="年付价格 (人民币)")
+    annual_price_rmb: float | None = Field(None, description="年付价格 (人民币)")
     currency: str = Field("CNY", description="货币代码")
 
     # 使用限制
@@ -47,10 +46,10 @@ class SubscriptionResponse(BaseModel):
     started_at: datetime
     current_period_start: datetime
     current_period_end: datetime
-    trial_end: Optional[datetime] = None
-    canceled_at: Optional[datetime] = None
+    trial_end: datetime | None = None
+    canceled_at: datetime | None = None
     auto_renew: bool = True
-    payment_provider: Optional[str] = None
+    payment_provider: str | None = None
 
     # 用量
     project_count: int = 0
@@ -69,13 +68,13 @@ class LicenseGenerateRequest(BaseModel):
 
     customer_name: str = Field(..., min_length=1, max_length=200)
     customer_email: str = Field(..., min_length=1, max_length=255)
-    customer_company: Optional[str] = Field(None, max_length=200)
+    customer_company: str | None = Field(None, max_length=200)
     expires_at: datetime = Field(..., description="过期时间 (UTC)")
     max_projects: int = Field(-1, description="最大项目数 (-1=无限制)")
     max_models: int = Field(-1)
     max_users: int = Field(-1)
-    bound_domains: Optional[list[str]] = Field(None, description="允许绑定的域名")
-    bound_ips: Optional[list[str]] = Field(None, description="允许的 IP/CIDR")
+    bound_domains: list[str] | None = Field(None, description="允许绑定的域名")
+    bound_ips: list[str] | None = Field(None, description="允许的 IP/CIDR")
     max_installations: int = Field(1, ge=1)
     features: dict[str, bool] = Field(
         default_factory=lambda: {
@@ -89,8 +88,8 @@ class LicenseVerifyRequest(BaseModel):
     """验证 License Key 请求。"""
 
     license_key: str = Field(..., min_length=1)
-    current_domain: Optional[str] = None
-    current_ip: Optional[str] = None
+    current_domain: str | None = None
+    current_ip: str | None = None
 
 
 class LicenseResponse(BaseModel):
@@ -101,17 +100,17 @@ class LicenseResponse(BaseModel):
     license_key_masked: str = Field("", description="脱敏显示 (展示用)")
     customer_name: str
     customer_email: str
-    customer_company: Optional[str] = None
+    customer_company: str | None = None
     issued_at: datetime
     expires_at: datetime
     is_active: bool
-    revoked_at: Optional[datetime] = None
+    revoked_at: datetime | None = None
     max_projects: int
     max_models: int
     max_users: int
     max_installations: int
-    bound_domains: Optional[str] = None
-    bound_ips: Optional[str] = None
+    bound_domains: str | None = None
+    bound_ips: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -120,8 +119,8 @@ class LicenseVerifyResponse(BaseModel):
     """License Key 验证结果。"""
 
     valid: bool
-    reason: Optional[str] = Field(None, description="失败原因 (仅 valid=false 时)")
-    customer_name: Optional[str] = None
-    expires_at: Optional[datetime] = None
-    limits: Optional[dict] = None
-    features: Optional[dict] = None
+    reason: str | None = Field(None, description="失败原因 (仅 valid=false 时)")
+    customer_name: str | None = None
+    expires_at: datetime | None = None
+    limits: dict | None = None
+    features: dict | None = None

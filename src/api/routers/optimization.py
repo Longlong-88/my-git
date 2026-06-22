@@ -60,9 +60,9 @@ def api_rule_templates(_rate: None = Depends(rate_limit("optimization"))):
 
 @router.get("/optimization/rules/custom")
 def api_custom_rules(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization"))):
-    from src.data.repositories.optimization_rule_repo import OptimizationRuleRepo
+    from src.data.repositories.optimization_rule_repo import OptimizationRuleRepository
 
-    max_seed_id = max(OptimizationRuleRepo.SEED_RULE_IDS)
+    max_seed_id = max(OptimizationRuleRepository.SEED_RULE_IDS)
     rows = db.fetch_all(
         "SELECT * FROM optimization_rules WHERE id > ? ORDER BY created_at DESC",
         (max_seed_id,),

@@ -16,9 +16,9 @@ from src.data.models.user import UserModel
 from src.schemas.subscription import PlanResponse, SubscriptionResponse
 from src.services.subscription_service import (
     cancel_subscription,
+    get_active_subscription,
     get_all_plans,
     get_effective_plan,
-    get_active_subscription,
 )
 
 router = APIRouter(prefix="")

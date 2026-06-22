@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -83,7 +83,7 @@ async def generate_license(
     # 确保过期时间是 timezone-aware
     expires_at = req.expires_at
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = expires_at.replace(tzinfo=UTC)
 
     license_key = generate_license_key(
         private_key_pem=private_key,
@@ -162,6 +162,7 @@ async def verify_license(
         payload = jwt.decode(req.license_key, public_key, algorithms=["RS256"])
         return LicenseVerifyResponse(
             valid=True,
+            reason=None,
             customer_name=record.customer_name,
             expires_at=record.expires_at,
             limits=payload.get("limits"),

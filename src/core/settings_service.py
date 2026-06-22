@@ -280,7 +280,7 @@ class SettingsService:
                 self._env_raw[section] = merged_section
 
         # 4. Reload OUTSIDE the lock to avoid deadlock (reload acquires its own lock)
-        reload_summary = await self.reload()
+        await self.reload()
         return {
             "success": True,
             "config_hash": self._config_hash,

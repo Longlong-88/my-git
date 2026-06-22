@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import HTTPException
@@ -136,7 +136,7 @@ async def api_login(
     request: Request,
     session: Session = Depends(get_session),
     _rate: None = Depends(rate_limit("login")),
-) -> dict[str, Any]:
+) -> JSONResponse:
     jwt_handler = get_jwt_handler()
     token_store = get_refresh_token_store()
 
@@ -233,7 +233,7 @@ async def api_refresh(
     body: RefreshRequest,
     session: Session = Depends(get_session),
     _rate: None = Depends(rate_limit("refresh")),
-) -> dict[str, Any]:
+) -> JSONResponse:
     jwt_handler = get_jwt_handler()
     token_store = get_refresh_token_store()
 
@@ -466,7 +466,7 @@ def _build_org_extra_claims(
 
 # ── HttpOnly Cookie 辅助函数 ────────────────────────────────────────────────
 
-_COOKIE_SAMESITE = "lax"
+_COOKIE_SAMESITE: Literal["lax", "strict", "none"] | None = "lax"
 _COOKIE_SECURE = True   # 生产环境 HTTPS only
 _COOKIE_PATH = "/api/v1"
 

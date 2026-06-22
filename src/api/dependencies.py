@@ -89,9 +89,8 @@ def get_current_user(
 
     # 提取 Token: Cookie 优先, Header 回退
     token = request.cookies.get("access_token")
-    if not token:
-        if authorization and authorization.startswith("Bearer "):
-            token = authorization[7:]  # 去掉 "Bearer " 前缀
+    if not token and authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]  # 去掉 "Bearer " 前缀
 
     if not token:
         raise AuthenticationError("Access Token 缺失 (提供 Cookie 或 Authorization header)")
@@ -169,9 +168,8 @@ def get_current_user_with_org(
 
     # 提取 Token: Cookie 优先, Header 回退
     token = request.cookies.get("access_token")
-    if not token:
-        if authorization and authorization.startswith("Bearer "):
-            token = authorization[7:]  # 去掉 "Bearer " 前缀
+    if not token and authorization and authorization.startswith("Bearer "):
+        token = authorization[7:]  # 去掉 "Bearer " 前缀
 
     if not token:
         raise AuthenticationError("Access Token 缺失 (提供 Cookie 或 Authorization header)")
