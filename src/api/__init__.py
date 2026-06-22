@@ -315,6 +315,7 @@ def create_app() -> FastAPI:
         chat,
         config,
         invitations,
+        licenses,
         members,
         model_router,
         model_stats,
@@ -327,6 +328,7 @@ def create_app() -> FastAPI:
         root_cause,
         sessions,
         settings,
+        subscriptions,
     )
     prefix = "/api/v1"
     app.include_router(auth.router, prefix=prefix, tags=["Authentication"])
@@ -351,6 +353,8 @@ def create_app() -> FastAPI:
     app.include_router(agent.router, prefix=prefix, tags=["Optimization Agent"])
     app.include_router(monitoring.router, prefix=prefix, tags=["Monitoring"])
     app.include_router(audit.router, prefix=prefix, tags=["Audit Logs"])
+    app.include_router(subscriptions.router, prefix=prefix, tags=["Subscription Plans"])
+    app.include_router(licenses.router, prefix=prefix, tags=["License Keys"])
 
     # ── Apple-design Swagger CSS endpoint ─────────────────────────────
     @app.get("/api/v1/theme/swagger.css", include_in_schema=False)

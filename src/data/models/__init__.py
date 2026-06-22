@@ -22,7 +22,10 @@ from src.data.models.session import SessionModel
 from src.data.models.token_blacklist import TokenBlacklistModel
 from src.data.models.token_usage import TokenUsageModel
 from src.data.models.tool_event import ToolEventModel
+from src.data.models.license_key import LicenseKeyModel
+from src.data.models.subscription_plan import SubscriptionPlanModel
 from src.data.models.user import UserModel
+from src.data.models.user_subscription import UserSubscriptionModel
 
 __all__ = [
     "SessionModel",
@@ -49,4 +52,7 @@ __all__ = [
     "AuditLogModel",
     "ChatSessionModel",
     "ChatMessageModel",
+    "SubscriptionPlanModel",
+    "UserSubscriptionModel",
+    "LicenseKeyModel",
 ]

@@ -23,6 +23,7 @@ class UserModel(Base):
     username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=sa.text("1"))
+    email_verified: Mapped[bool] = mapped_column(Boolean, server_default=sa.text("0"), comment="邮箱是否已验证")
     is_superuser: Mapped[bool] = mapped_column(Boolean, server_default=sa.text("0"))
     last_login: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     failed_login_attempts: Mapped[int] = mapped_column(
