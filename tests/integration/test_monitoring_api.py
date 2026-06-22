@@ -23,8 +23,8 @@ class TestDeepHealth:
 
 
 class TestSLO:
-    def test_slo_returns_structure(self, client):
-        resp = client.get("/api/v1/monitoring/slo?window_days=7")
+    def test_slo_returns_structure(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/slo?window_days=7", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["overall"] in ("compliant", "violation")
@@ -34,33 +34,33 @@ class TestSLO:
         assert "latency_p95" in indicators
         assert "freshness" in indicators
 
-    def test_slo_each_indicator_has_met_field(self, client):
-        resp = client.get("/api/v1/monitoring/slo")
+    def test_slo_each_indicator_has_met_field(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/slo", headers=auth_headers)
         for slo in resp.json()["slos"]:
             assert "met" in slo
             assert isinstance(slo["met"], bool)
             assert "current" in slo
             assert "target" in slo
 
-    def test_slo_window_validation(self, client):
-        resp = client.get("/api/v1/monitoring/slo?window_days=0")
+    def test_slo_window_validation(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/slo?window_days=0", headers=auth_headers)
         assert resp.status_code == 422
 
 
 class TestSlowSessions:
-    def test_slow_sessions_empty_db(self, client):
-        resp = client.get("/api/v1/monitoring/slow-sessions")
+    def test_slow_sessions_empty_db(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/slow-sessions", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["count"] == 0
         assert isinstance(data["data"], list)
 
-    def test_slow_sessions_invalid_threshold(self, client):
-        resp = client.get("/api/v1/monitoring/slow-sessions?min_duration_minutes=0.1")
+    def test_slow_sessions_invalid_threshold(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/slow-sessions?min_duration_minutes=0.1", headers=auth_headers)
         assert resp.status_code == 422
 
-    def test_latency_stats_empty_db(self, client):
-        resp = client.get("/api/v1/monitoring/latency-stats")
+    def test_latency_stats_empty_db(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/latency-stats", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert isinstance(data["data"], list)
@@ -68,43 +68,43 @@ class TestSlowSessions:
 
 
 class TestAuditLogs:
-    def test_list_audit_logs_empty(self, client):
-        resp = client.get("/api/v1/audit-logs")
+    def test_list_audit_logs_empty(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 0
         assert isinstance(data["data"], list)
 
-    def test_audit_actions_empty(self, client):
-        resp = client.get("/api/v1/audit-logs/actions")
+    def test_audit_actions_empty(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs/actions", headers=auth_headers)
         assert resp.status_code == 200
         assert resp.json()["actions"] == []
 
-    def test_audit_stats_empty(self, client):
-        resp = client.get("/api/v1/audit-logs/stats")
+    def test_audit_stats_empty(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs/stats", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 0
         assert data["days"] == 7
 
-    def test_audit_logs_pagination(self, client):
-        resp = client.get("/api/v1/audit-logs?limit=10&offset=0")
+    def test_audit_logs_pagination(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs?limit=10&offset=0", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["limit"] == 10
         assert data["offset"] == 0
 
-    def test_audit_logs_filter_by_action(self, client):
-        resp = client.get("/api/v1/audit-logs?action=login")
+    def test_audit_logs_filter_by_action(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs?action=login", headers=auth_headers)
         assert resp.status_code == 200
         assert resp.json()["total"] == 0
 
-    def test_audit_logs_filter_by_user(self, client):
-        resp = client.get("/api/v1/audit-logs?user_id=1&username=admin")
+    def test_audit_logs_filter_by_user(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs?user_id=1&username=admin", headers=auth_headers)
         assert resp.status_code == 200
 
-    def test_audit_logs_invalid_limit(self, client):
-        resp = client.get("/api/v1/audit-logs?limit=9999")
+    def test_audit_logs_invalid_limit(self, client, auth_headers):
+        resp = client.get("/api/v1/audit-logs?limit=9999", headers=auth_headers)
         assert resp.status_code == 422
 
 
@@ -120,18 +120,19 @@ class TestVersionEndpoint:
 
 
 class TestMonitoringStatus:
-    def test_status_returns_ok(self, client):
-        resp = client.get("/api/v1/monitoring/status")
+    def test_status_returns_ok(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/status", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
-        assert data["health"]["status"] in ("ok", "degraded")
+        # MonitoringStatusResponse 将 health 字段序列化为 "database"
+        assert data["database"]["status"] in ("ok", "degraded")
         assert "prometheus" in data
         assert "sentry" in data
         assert "grafana" in data
 
-    def test_status_has_health_fields(self, client):
-        resp = client.get("/api/v1/monitoring/status")
-        health = resp.json()["health"]
-        assert "version" in health
-        assert "db_connected" in health
-        assert "uptime_hours" in health
+    def test_status_has_health_fields(self, client, auth_headers):
+        resp = client.get("/api/v1/monitoring/status", headers=auth_headers)
+        database = resp.json()["database"]
+        assert "version" in database
+        assert "db_connected" in database
+        assert "uptime_hours" in database

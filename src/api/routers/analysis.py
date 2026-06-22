@@ -12,7 +12,7 @@ from src.analysis.trend_analyzer import (
     get_cost_savings_summary,
     project_monthly_cost,
 )
-from src.api.dependencies import get_db
+from src.api.dependencies import get_current_user, get_db
 from src.core.database import Database
 from src.core.rate_limiter import rate_limit
 from src.core.structured_logging import get_structured_logger
@@ -23,38 +23,38 @@ logger = get_structured_logger("analysis")
 
 
 @router.get("/analysis/recommendations")
-def api_recommendations(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_recommendations(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     return generate_recommendations(db)
 
 
 @router.get("/analysis/savings-potential")
-def api_savings_potential(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_savings_potential(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     return get_savings_potential(db)
 
 
 @router.get("/analysis/cost-trend")
-def api_cost_trend(days: int = Query(30, ge=3, le=365), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_cost_trend(days: int = Query(30, ge=3, le=365), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     return analyze_cost_trend(db, days=days)
 
 
 @router.get("/analysis/monthly-projection")
-def api_monthly_projection(days: int = Query(30, ge=7, le=365), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_monthly_projection(days: int = Query(30, ge=7, le=365), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     return project_monthly_cost(db, days=days)
 
 
 @router.get("/analysis/project-trends")
-def api_project_trends(days: int = Query(30, ge=3, le=365), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_project_trends(days: int = Query(30, ge=3, le=365), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     df = analyze_project_trends(db, days=days)
     return df.to_dict("records") if not df.empty else []
 
 
 @router.get("/analysis/savings-summary")
-def api_savings_summary(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_savings_summary(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     return get_cost_savings_summary(db)
 
 
 @router.get("/analysis/savings-trend")
-def api_savings_trend(days: int = Query(30, ge=1, le=365), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_savings_trend(days: int = Query(30, ge=1, le=365), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     df = get_savings_trend(db, days=days)
     return df.to_dict("records") if not df.empty else []
 
@@ -64,7 +64,7 @@ def api_savings_trend(days: int = Query(30, ge=1, le=365), db: Database = Depend
     deprecated=True,
     summary="[Deprecated] Use GET /model-router/stats instead",
 )
-def api_routing_stats(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_routing_stats(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     return get_routing_stats(db)
 
 
@@ -73,13 +73,13 @@ def api_routing_stats(db: Database = Depends(get_db), _rate: None = Depends(rate
     deprecated=True,
     summary="[Deprecated] Use GET /model-router/log instead",
 )
-def api_router_log(limit: int = Query(50, ge=1, le=500), db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis"))):
+def api_router_log(limit: int = Query(50, ge=1, le=500), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     df = get_router_log(db, limit=limit)
     return df.to_dict("records") if not df.empty else []
 
 
 @router.post("/analysis/run-cycle")
-def api_run_analysis_cycle(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("analysis_run"))):
+def api_run_analysis_cycle(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis_run"))):
     try:
         result = run_analysis_cycle(db)
         logger.info("分析周期完成（异常数=%d）", result.get("anomalies_found", 0))
@@ -94,6 +94,7 @@ def api_anomalies(
     threshold: float = Query(2.5, ge=1.0, le=5.0),
     window_days: int = Query(30, ge=5, le=90),
     db: Database = Depends(get_db),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("analysis")),
 ):
     return detect_all_anomalies(db, threshold=threshold, window_days=window_days)
@@ -103,6 +104,7 @@ def api_anomalies(
 def api_score_complexity(
     prompt_text: str = Body(...),
     tool_count: int = Body(0),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("analysis")),
 ):
     return score_complexity(prompt_text, tool_count)
@@ -112,6 +114,7 @@ def api_score_complexity(
 def api_recommend_model(
     complexity_score: float = Body(...),
     thresholds: dict | None = Body(None),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("analysis")),
 ):
     return recommend_model(complexity_score, thresholds)

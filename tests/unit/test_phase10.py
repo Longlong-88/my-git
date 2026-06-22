@@ -29,10 +29,10 @@ class TestDockerfile:
 
     def test_dockerfile_has_required_directives(self):
         content = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
-        assert "FROM registry.access.redhat.com/ubi9/python-312-minimal" in content
+        assert "FROM python:3.12-slim" in content
         assert "USER appuser" in content
         assert "HEALTHCHECK" in content
-        assert "EXPOSE 8000" in content or "EXPOSE 8000 8501" in content
+        assert "EXPOSE 8000" in content
         assert "ENTRYPOINT" in content
 
 
@@ -61,14 +61,17 @@ class TestDockerCompose:
         assert "services" in data
         assert isinstance(data["services"], dict)
 
-    def test_compose_has_api_and_dashboard(self):
+    def test_compose_has_backend_and_frontend(self):
+        """验证 compose 包含 backend、frontend、redis 三个服务。"""
         data = yaml.safe_load((PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
         services = data["services"]
-        assert "api" in services
-        assert "dashboard" in services
-        assert "ports" in services["api"]
-        assert "ports" in services["dashboard"]
-        assert services["dashboard"].get("depends_on") == ["api"]
+        assert "backend" in services
+        assert "frontend" in services
+        assert "redis" in services
+        assert "ports" in services["backend"]
+        assert "ports" in services["frontend"]
+        assert "redis" in services["frontend"].get("depends_on", {}) or \
+               "backend" in services["frontend"].get("depends_on", {})
 
 
 # ── 入口点测试 ────────────────────────────────────────────────────────────

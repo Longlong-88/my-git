@@ -1,189 +1,161 @@
+database:
+  url: ''
+  path: D:\TEMP\tmp_bw62y9w.db
+  wal_mode: true
+  busy_timeout_ms: 30000
+  pool_size: 5
+  pool_pre_ping: true
+  echo_sql: true
+  statement_timeout_ms: 30000
+  deadlock_retry_max: 3
+  deadlock_retry_base_ms: 50
+  retention:
+    enabled: false
+    retention_days: 90
+    archive_enabled: false
+    archive_dir: data/archive
+    cleanup_interval_hours: 24
+ollama:
+  host: http://localhost:11434
+  model: deepseek-8b
+  timeout: 60
+deepseek_api:
+  base_url: https://api.deepseek.com
+  api_key_env: DEEPSEEK_API_KEY
+  timeout: 120
+model_router:
+  local_threshold: 0.3
+  flash_threshold: 0.7
+  conservative_mode: false
+hooks:
+  post_tool_use:
+    batch_size: 10
+    max_latency_ms: 5000
+  stop:
+    transcript_parse_timeout: 25
+  session_end:
+    auto_report_every_n_sessions: 10
+optimization:
+  anomaly_zscore_threshold: 2.5
+  learning_window_days: 30
+  auto_apply_threshold: 0.8
+dashboard:
+  host: localhost
+  port: 8501
+  theme: light
+  refresh_interval_seconds: 60
+logging:
+  level: DEBUG
+  file: data/cost_control.log
+  max_size_mb: 10
+  backup_count: 3
+budgets:
+  default_monthly_limit_rmb: 100.0
+  default_warning_pct: 80.0
+  default_critical_pct: 100.0
+  auto_create_global_budget: true
+  check_on_every_session: true
+  alert_cooldown_minutes: 60
+notifications:
+  console:
+    enabled: true
+    min_level: warning
+  slack:
+    enabled: false
+    webhook_url_env: SLACK_WEBHOOK_URL
+    min_level: critical
+    channel: '#cost-alerts'
+    bot_name: Cost Control Bot
+  email:
+    enabled: false
+    smtp_host: smtp.example.com
+    smtp_port: 587
+    smtp_use_tls: true
+    username_env: COST_ALERT_EMAIL_USER
+    password_env: COST_ALERT_EMAIL_PASS
+    from_addr: cost-alerts@example.com
+    to_addrs: admin@example.com
+    min_level: critical
+  daily_spike:
+    enabled: true
+    threshold_multiplier: 3.0
+    lookback_days: 7
 advanced_analytics:
+  forecast_window_days: 30
+  period_comparison:
+    default_period: 30d
   anomaly_detection:
-    ensemble_min_methods: 2
     methods:
     - zscore
     - iqr
     - moving_avg
+    ensemble_min_methods: 2
   cost_attribution:
     top_n_dimensions: 10
-  forecast_window_days: 30
-  period_comparison:
-    default_period: 30d
-agent:
-  auto_approve_threshold: 0.85
-  llm:
-    default_provider: ollama
-    enabled: true
-    max_context_tokens: 4000
-  max_actions_per_plan: 10
 api:
-  docs_url: /docs
   host: 0.0.0.0
-  idempotency_max_entries: 1024
+  port: 8000
+  docs_url: /docs
+  request_timeout_seconds: 0
+  slow_request_ms: 1000
   idempotency_ttl_seconds: 86400
+  idempotency_max_entries: 1024
   max_request_size_bytes: 10485760
   path_timeouts:
     /api/v1/analysis/anomalies: 60
     /api/v1/analysis/run-cycle: 120
     /api/v1/chat/ask: 45
-  port: 8000
-  request_timeout_seconds: 0
-  slow_request_ms: 1000
-auth:
-  access_token_expire_minutes: 15
-  active_kid: ''
-  algorithm: RS256
-  bcrypt_rounds: 12
-  key_dir: config/auth
-  lockout:
-    lockout_minutes: 15
-    max_failed_attempts: 5
-  rate_limits:
-    login: 5
-    me: 60
-    refresh: 10
-    register: 3
-  refresh_token_expire_minutes: 10080
-budgets:
-  alert_cooldown_minutes: 60
-  auto_create_global_budget: true
-  check_on_every_session: true
-  default_critical_pct: 100.0
-  default_monthly_limit_rmb: 100.0
-  default_warning_pct: 80.0
 cache:
-  circuit_breaker:
-    failure_threshold: 5
-    recovery_timeout_seconds: 30
   enabled: true
   l1:
-    default_ttl_seconds: 300
     max_size: 1024
+    default_ttl_seconds: 300
   l2:
+    enabled: false
+    url: ''
+    host: localhost
+    port: 6379
+    db: 0
+    password: ''
+    ssl: false
+    default_ttl_seconds: 3600
     connection_pool_size: 10
     connection_timeout_seconds: 5
-    db: 0
-    default_ttl_seconds: 3600
-    enabled: false
-    host: localhost
-    password: ''
-    port: 6379
-    retry_max_attempts: 3
     socket_keepalive: true
-    ssl: false
-    url: ''
-  monitoring:
-    hit_rate_alert_threshold: 0.5
-    latency_window_size: 1000
-    slow_threshold_ms: 100
-  null_cache_ttl_seconds: 30
-  ttl_jitter_pct: 0.2
+    retry_max_attempts: 3
   warmup:
     enabled: true
     keys: []
-dashboard:
-  host: localhost
-  port: 8501
-  refresh_interval_seconds: 60
-  theme: light
-database:
-  busy_timeout_ms: 30000
-  deadlock_retry_base_ms: 50
-  deadlock_retry_max: 3
-  echo_sql: true
-  path: D:\TEMP\tmps7qgj8b4.db
-  pool_pre_ping: true
-  pool_size: 5
-  retention:
-    archive_dir: data/archive
-    archive_enabled: false
-    cleanup_interval_hours: 24
-    enabled: false
-    retention_days: 90
-  statement_timeout_ms: 30000
-  url: ''
-  wal_mode: true
-deepseek_api:
-  api_key_env: DEEPSEEK_API_KEY
-  base_url: https://api.deepseek.com
-  timeout: 120
-hooks:
-  post_tool_use:
-    batch_size: 10
-    max_latency_ms: 5000
-  session_end:
-    auto_report_every_n_sessions: 10
-  stop:
-    transcript_parse_timeout: 25
-logging:
-  backup_count: 3
-  file: data/cost_control.log
-  level: DEBUG
-  max_size_mb: 10
-model_router:
-  conservative_mode: false
-  flash_threshold: 0.7
-  local_threshold: 0.3
-monitoring:
-  grafana:
-    dashboard_dir: config/grafana/dashboards/
-  prometheus:
-    enabled: true
-    metrics_port: 9090
-  sentry:
-    dsn: ''
-    enabled: false
-    environment: development
-    profiles_sample_rate: 0.1
-    traces_sample_rate: 0.1
-notifications:
-  console:
-    enabled: true
-    min_level: warning
-  daily_spike:
-    enabled: true
-    lookback_days: 7
-    threshold_multiplier: 3.0
-  email:
-    enabled: false
-    from_addr: cost-alerts@example.com
-    min_level: critical
-    password_env: COST_ALERT_EMAIL_PASS
-    smtp_host: smtp.example.com
-    smtp_port: 587
-    smtp_use_tls: true
-    to_addrs: admin@example.com
-    username_env: COST_ALERT_EMAIL_USER
-  slack:
-    bot_name: Cost Control Bot
-    channel: '#cost-alerts'
-    enabled: false
-    min_level: critical
-    webhook_url_env: SLACK_WEBHOOK_URL
-ollama:
-  host: http://localhost:11434
-  model: deepseek-8b
-  timeout: 60
-optimization:
-  anomaly_zscore_threshold: 2.5
-  auto_apply_threshold: 0.8
-  learning_window_days: 30
+  circuit_breaker:
+    failure_threshold: 5
+    recovery_timeout_seconds: 30
+  null_cache_ttl_seconds: 30
+  ttl_jitter_pct: 0.2
+  monitoring:
+    slow_threshold_ms: 100
+    hit_rate_alert_threshold: 0.5
+    latency_window_size: 1000
+auth:
+  algorithm: RS256
+  key_dir: config/auth
+  active_kid: ''
+  access_token_expire_minutes: 15
+  refresh_token_expire_minutes: 10080
+  bcrypt_rounds: 12
+  rate_limits:
+    login: 5
+    register: 3
+    refresh: 10
+    me: 60
+  lockout:
+    max_failed_attempts: 5
+    lockout_minutes: 15
 organizations:
   allow_user_creation: true
   default_max_members: 50
   default_max_projects: 200
   invitation_expire_hours: 72
   max_orgs_per_user: 20
-rca:
-  llm:
-    confidence_boost: 0.15
-    default_provider: ollama
-    enabled: true
-    max_context_tokens: 3000
-  lookback_days: 14
-  max_sessions_per_analysis: 10
-  min_confidence_auto: 0.6
 scheduled_reports:
   enabled: true
   jobs:
@@ -202,3 +174,171 @@ scheduled_reports:
       slack: false
     report_format: pdf
     schedule: 0 18 * * 1-5
+agent:
+  auto_approve_threshold: 0.85
+  max_actions_per_plan: 10
+  llm:
+    enabled: true
+    default_provider: ollama
+    max_context_tokens: 4000
+rca:
+  lookback_days: 14
+  min_confidence_auto: 0.6
+  max_sessions_per_analysis: 10
+  llm:
+    enabled: true
+    default_provider: ollama
+    confidence_boost: 0.15
+    max_context_tokens: 3000
+monitoring:
+  prometheus:
+    enabled: true
+    metrics_port: 9090
+  grafana:
+    dashboard_dir: config/grafana/dashboards/
+  sentry:
+    enabled: false
+    dsn: ''
+    traces_sample_rate: 0.1
+    profiles_sample_rate: 0.1
+    environment: development
+"\x05DL":
+  򚶀:
+  - null
+  - null
+  "\U00025378*\U000427FF¨\U000951CEã\U0005FB94\x97\x1E\x06\0\U000E09A6\x1E@v­\x95r4¿\x8D\x94": {}
+  "\x83A\U00099ED9ç":
+    ¨ë:
+    - 3.1377187205688417e-293
+    - null
+    ? ''
+    : "\x9C¼\U000CDF70E<": 4.397630970707189e+16
+  "õ\x91\x91":
+    "7Î\U0008408D\x94":
+    - ? ''
+      : R±
+      "â×õ\x1F\x9B": 1850059
+    - "ñ¶xld順\U00097013æ<\x9FW\U0006D663": '#ÍCÇ'
+      ? ''
+      : null
+    '&𨅚®򛆾vêF}`':
+    - 񵸮æ󢟂
+    - -1.9887436502338325e-140
+    - "\x13¢r\U00043837Á§uï◰\U0004D482"
+    '󗧌U×:':
+      "\x17Á": 26967233225799086637056
+  '|':
+    ¤񽏩¦: null
+    Õ:
+      ê󃘙: true
+      ¤mþ󎧽: "\x84K\U00018A7F\U0007A84716¡Ï­"
+      "4\x10\U001062D9\x1Au¯": true
+  ? ''
+  : - []
+"¼`Â\x9A":
+  ­²kf°¶:
+  - []
+  - ? "\n\x9F\x90"
+    : -100
+    񹆌 G6: false
+    "*m-\U0004EC83S\x96\U0005FECD": 0.8
+  - {}
+  "\x8E": []
+"\x13\x81ÿ\x81ï":
+  NýÁ:
+  - {}
+  - -55172
+  - []
+  "\x8B\U00035CE6\U000CC1CF¢ô\U000BACD7à:ð\x91¬@x[": []
+  ? '=ã
+
+    𯩭p[¯Pu򓍝i'
+  : "E\U00019611\x1Açu\U000B6ED1Ê0": false
+  "å\x137\eî\x1A":
+  - Session deleted: -1.1765986821196001e-195
+    õ8: 'False'
+    " |\eNº": null
+  - true
+  - - null
+  ? ''
+  : - "\x91\U000ADD1A¬ü\U000E578DR,ûÖ": []
+      âaIf%fW: ì
+      𩯊[:
+      - 666
+  񺺝;¤񗙹':
+  - - - false
+      - false
+      - true
+  "h/%j\x04\x95Hv\x7F\U0010DB69÷$\x9BN\U000CF628\U000DA7F9": []
+  "ä\x95\x03B<#9\U0004DEF9\U000546B1": 2000
+  "BP\x9A´\U00045AE8":
+  - []
+  - ¿󥘬񽄒D򕺎: true
+  "\x98Á":
+    ? ''
+    : "G\U0001CBFE\x10"
+    "a£Ã\U000C5C4B\x81¤Qk\x9Eµ\U0006320Eh\x80": []
+    "i\x01":
+    - {}
+    - ', ': null
+    - - true
+      - null
+      - false
+  "\x94\x9F":
+  - 1.1810020909423032e+16
+  - - false
+  - - null
+    - null
+  򘸢񫖌«{P3: {}
+  "r\x99": []
+  "\U000EF360\x97䏹": 2.414989879557108e-67
+  "\U000C321E\U000EED1E3ý¤\x7F\U000AE25F\U00084271´Zü¤": null
+  "\x16\x1F|Ùmã\x0EG": []
+  "\x94\x80\x83\U000A7135:ꎶ±\U00042201\U0008CA8B":
+    "K\U000DBB48\U00066F2D\U000C41CC@\U00082015:¤\x10":
+      org_invitation_from: []
+      "\x96S፼\U000C0F2E\U000D3522Ý": true
+    ? ''
+    : "\x02õ\U0002D75D\x87\\Ë": []
+      í: false
+      󸕎u: {}
+    ±Á8:
+      Iå§Ý¿u:
+        Z.򖏔ýù:
+        - -104
+        - null
+        - null
+      Õ:
+        "\x18.\x99ê\x98\U0006352E~\U000FA379M\U0002FE06": -295910
+        ? ''
+        : -1968389639623
+      "\x8F":
+      - []
+      - true
+  Ø:
+    "\x1Cýö":
+      ">S\x82\U00050DFE\U000EFD4D,\x8Dõ\x82": 26196
+      ? ''
+      : "á\U000CBBEEu\x95\U000E9F0E1¼"
+  򭑚H§|èD: null
+  ½&:
+    "\U000C4E621\U0007D988²1\U0008A0F6pç\U000B81B8\U000A9C49Ë½D&¨\U000CA775úyuo\x88\x9C": {}
+    n䢼𯙚:
+    - m𪱥: 1805
+  "É\x01":
+  - - -0.001
+    - null
+  - false
+  - {}
+  Ò𝱀¡V󊳇񠦼񱇚O: {}
+  /: []
+  "\x8F\U000FD5C5#Ýuñ": null
+  "\x8F»4\U0003B39Cø6\U000DBCE1\x1EÏ": {}
+  "h\x97w\v3":
+  - null
+  - "\x98Á": false
+  - - true
+    - "\x86\U000DFA61\U00098504\U000A91F1\x91Ò<": true
+      ? ''
+      : 2.7089548813411074e+159
+    - []

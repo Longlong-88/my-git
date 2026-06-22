@@ -449,8 +449,8 @@ class TestModels:
 # ── Config ───────────────────────────────────────────────────────────────────
 
 class TestConfig:
-    def test_config_has_expected_keys(self, client):
-        resp = client.get("/api/v1/config")
+    def test_config_has_expected_keys(self, client, auth_headers):
+        resp = client.get("/api/v1/config", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert "database" in data
@@ -458,8 +458,8 @@ class TestConfig:
         assert "notifications" in data
         assert "api" in data
 
-    def test_config_redacts_secrets(self, client):
-        resp = client.get("/api/v1/config")
+    def test_config_redacts_secrets(self, client, auth_headers):
+        resp = client.get("/api/v1/config", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["deepseek_api"]["api_key_env"] == "***"

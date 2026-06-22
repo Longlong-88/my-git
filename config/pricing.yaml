@@ -1,4 +1,13 @@
+# ── AI Cost Control Expert — 模型定价配置 ─────────────────────────────
+# 价格单位：人民币 (¥) / 1K tokens
+# 支持 provider: deepseek_api | openai_api | anthropic_api | ollama
+# 折扣配置: discount.active + discount.rate + discount.expires
+
 models:
+  # ═══════════════════════════════════════════════════════════════════════
+  # DeepSeek 系列 — deepseek_api
+  # ═══════════════════════════════════════════════════════════════════════
+
   deepseek-v4-pro:
     provider: deepseek_api
     input_price_per_1k: 3.0
@@ -21,6 +30,176 @@ models:
       rate: 0.25
       expires: "2026-06-30"
 
+  deepseek-v3:
+    provider: deepseek_api
+    input_price_per_1k: 1.0
+    output_price_per_1k: 2.0
+    cache_hit_price_per_1k: 0.02
+    cache_write_price_per_1k: 1.0
+
+  deepseek-r1:
+    provider: deepseek_api
+    input_price_per_1k: 2.0
+    output_price_per_1k: 8.0
+    cache_hit_price_per_1k: 0.025
+    cache_write_price_per_1k: 2.0
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # Claude 4 系列 — anthropic_api
+  # ═══════════════════════════════════════════════════════════════════════
+
+  claude-opus-4-8:
+    provider: anthropic_api
+    input_price_per_1k: 105.0
+    output_price_per_1k: 210.0
+    cache_hit_price_per_1k: 1.05
+    cache_write_price_per_1k: 105.0
+
+  claude-sonnet-4-6:
+    provider: anthropic_api
+    input_price_per_1k: 21.0
+    output_price_per_1k: 63.0
+    cache_hit_price_per_1k: 0.21
+    cache_write_price_per_1k: 21.0
+
+  claude-haiku-4-5:
+    provider: anthropic_api
+    input_price_per_1k: 5.6
+    output_price_per_1k: 22.4
+    cache_hit_price_per_1k: 0.056
+    cache_write_price_per_1k: 5.6
+
+  claude-fable-5:
+    provider: anthropic_api
+    input_price_per_1k: 21.0
+    output_price_per_1k: 63.0
+    cache_hit_price_per_1k: 0.21
+    cache_write_price_per_1k: 21.0
+
+  claude-opus-4-5:
+    provider: anthropic_api
+    input_price_per_1k: 105.0
+    output_price_per_1k: 210.0
+    cache_hit_price_per_1k: 1.05
+    cache_write_price_per_1k: 105.0
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # GPT / OpenAI 系列 — openai_api
+  # ═══════════════════════════════════════════════════════════════════════
+
+  gpt-5:
+    provider: openai_api
+    input_price_per_1k: 8.75
+    output_price_per_1k: 35.0
+    cache_hit_price_per_1k: 0.875
+    cache_write_price_per_1k: 8.75
+
+  gpt-5-mini:
+    provider: openai_api
+    input_price_per_1k: 1.05
+    output_price_per_1k: 4.2
+    cache_hit_price_per_1k: 0.105
+    cache_write_price_per_1k: 1.05
+
+  gpt-5-nano:
+    provider: openai_api
+    input_price_per_1k: 0.35
+    output_price_per_1k: 1.4
+    cache_hit_price_per_1k: 0.035
+    cache_write_price_per_1k: 0.35
+
+  gpt-4o:
+    provider: openai_api
+    input_price_per_1k: 17.5
+    output_price_per_1k: 70.0
+    cache_hit_price_per_1k: 0.175
+    cache_write_price_per_1k: 17.5
+
+  gpt-4o-mini:
+    provider: openai_api
+    input_price_per_1k: 1.05
+    output_price_per_1k: 4.2
+    cache_hit_price_per_1k: 0.0105
+    cache_write_price_per_1k: 1.05
+
+  o4-mini:
+    provider: openai_api
+    input_price_per_1k: 7.7
+    output_price_per_1k: 30.8
+    cache_hit_price_per_1k: 0.077
+    cache_write_price_per_1k: 7.7
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # Google Gemini 系列 — openai_api (兼容)
+  # ═══════════════════════════════════════════════════════════════════════
+
+  gemini-2.5-pro:
+    provider: openai_api
+    input_price_per_1k: 8.75
+    output_price_per_1k: 35.0
+    cache_hit_price_per_1k: 0.25
+    cache_write_price_per_1k: 8.75
+
+  gemini-2.5-flash:
+    provider: openai_api
+    input_price_per_1k: 1.05
+    output_price_per_1k: 4.2
+    cache_hit_price_per_1k: 0.03
+    cache_write_price_per_1k: 1.05
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 国产模型 — openai_api (兼容协议)
+  # ═══════════════════════════════════════════════════════════════════════
+
+  qwen-turbo-latest:
+    provider: openai_api
+    input_price_per_1k: 0.3
+    output_price_per_1k: 0.6
+
+  qwen-plus-latest:
+    provider: openai_api
+    input_price_per_1k: 0.7
+    output_price_per_1k: 2.8
+
+  qwen-max-latest:
+    provider: openai_api
+    input_price_per_1k: 2.8
+    output_price_per_1k: 11.2
+
+  ernie-4.0-turbo:
+    provider: openai_api
+    input_price_per_1k: 0.8
+    output_price_per_1k: 3.2
+
+  ernie-4.0:
+    provider: openai_api
+    input_price_per_1k: 2.8
+    output_price_per_1k: 11.2
+
+  glm-4-plus:
+    provider: openai_api
+    input_price_per_1k: 1.0
+    output_price_per_1k: 1.0
+
+  glm-4-flash:
+    provider: openai_api
+    input_price_per_1k: 0.1
+    output_price_per_1k: 0.1
+
+  moonshot-v1:
+    provider: openai_api
+    input_price_per_1k: 3.5
+    output_price_per_1k: 3.5
+
+  moonshot-v1-128k:
+    provider: openai_api
+    input_price_per_1k: 7.0
+    output_price_per_1k: 7.0
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # Ollama 本地模型 (电费成本模型)
+  # ═══════════════════════════════════════════════════════════════════════
+
   deepseek-8b-local:
     provider: ollama
     electricity_cost_per_1k: 0.0003
@@ -28,3 +207,43 @@ models:
     gpu_power_watts: 450
     electricity_price_rmb_per_kwh: 0.6
     tokens_per_second_avg: 50
+
+  qwen2.5-7b-local:
+    provider: ollama
+    electricity_cost_per_1k: 0.0002
+    gpu_model: "RTX 4090"
+    gpu_power_watts: 350
+    electricity_price_rmb_per_kwh: 0.6
+    tokens_per_second_avg: 60
+
+  qwen2.5-14b-local:
+    provider: ollama
+    electricity_cost_per_1k: 0.0004
+    gpu_model: "RTX 4090"
+    gpu_power_watts: 450
+    electricity_price_rmb_per_kwh: 0.6
+    tokens_per_second_avg: 35
+
+  llama3.1-8b-local:
+    provider: ollama
+    electricity_cost_per_1k: 0.0002
+    gpu_model: "RTX 4090"
+    gpu_power_watts: 350
+    electricity_price_rmb_per_kwh: 0.6
+    tokens_per_second_avg: 55
+
+  llama3.1-70b-local:
+    provider: ollama
+    electricity_cost_per_1k: 0.002
+    gpu_model: "A100 80GB"
+    gpu_power_watts: 400
+    electricity_price_rmb_per_kwh: 0.8
+    tokens_per_second_avg: 15
+
+  codestral-22b-local:
+    provider: ollama
+    electricity_cost_per_1k: 0.0005
+    gpu_model: "RTX 4090"
+    gpu_power_watts: 450
+    electricity_price_rmb_per_kwh: 0.6
+    tokens_per_second_avg: 30

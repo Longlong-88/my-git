@@ -10,7 +10,7 @@ readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.12"
 authors = [
-    {name = "AI Cost Control Team"},
+    {name = "Burton Chen", email = "burtonchen@users.noreply.github.com"},
 ]
 keywords = [
     "ai", "cost-control", "llm", "monitoring", "claude-code",
@@ -83,10 +83,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/user/ai-cost-control-expert"
-Documentation = "https://github.com/user/ai-cost-control-expert#readme"
-Repository = "https://github.com/user/ai-cost-control-expert"
-Issues = "https://github.com/user/ai-cost-control-expert/issues"
+Homepage = "https://github.com/burtonchen/ai-cost-control-expert"
+Documentation = "https://github.com/burtonchen/ai-cost-control-expert#readme"
+Repository = "https://github.com/burtonchen/ai-cost-control-expert"
+Issues = "https://github.com/burtonchen/ai-cost-control-expert/issues"
 
 [tool.setuptools.packages.find]
 include = ["src*"]

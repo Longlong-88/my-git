@@ -100,10 +100,11 @@ def auth_headers(client):
     client.post("/api/v1/auth/register", json={
         "email": f"shared_{s}@test.com",
         "password": "TestShared123!",
+        "password_confirm": "TestShared123!",
         "username": f"testuser_{s}",
     })
     resp = client.post("/api/v1/auth/login", json={
-        "username": f"testuser_{s}",
+        "email": f"shared_{s}@test.com",
         "password": "TestShared123!",
     })
     token = resp.json()["access_token"]

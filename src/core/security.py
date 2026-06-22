@@ -452,8 +452,8 @@ class BlacklistChecker:
             while len(self._cache) > self._max_cache:
                 self._cache.popitem(last=False)
 
-        # DB 写入失败不影响内存缓存
-        with contextlib.suppress(Exception):
+        # DB 写入失败不影响内存缓存，但需记录日志以便运维发现持久化异常
+        try:
             session = self._session_factory()
             try:
                 from src.data.models.token_blacklist import TokenBlacklistModel
@@ -465,6 +465,12 @@ class BlacklistChecker:
                 raise
             finally:
                 session.close()
+        except Exception as exc:
+            import logging
+            logging.getLogger("cost_control.security").warning(
+                "Token 黑名单 DB 持久化失败（内存缓存已生效），jti=%s: %s",
+                jti[:12] + "..." if len(jti) > 12 else jti, exc,
+            )
 
     def is_blacklisted(self, jti: str) -> bool:
         """检查 JTI 是否在黑名单中 (先查内存缓存, 再查 DB)。

@@ -227,13 +227,28 @@ def get_rate_limiter() -> RateLimiter:
 
 
 def _get_client_ip(request: Request) -> str:
-    """从请求中提取客户端 IP (优先 X-Forwarded-For, 其次 X-Real-IP, 最后直接 IP)。"""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    real_ip = request.headers.get("X-Real-IP")
-    if real_ip:
-        return real_ip.strip()
+    """从请求中提取客户端 IP。
+
+    优先级：X-Forwarded-For（仅信任已知代理）> X-Real-IP（仅信任已知代理）> 直连 IP。
+    仅当请求来自受信任代理时使用代理头，防止 IP 伪造绕过速率限制。
+    """
+    import os
+
+    # 受信任代理 IP（逗号分隔），通常为 nginx/负载均衡器地址
+    trusted = os.environ.get("COST_CONTROL_TRUSTED_PROXIES", "")
+    trusted_proxies = {t.strip() for t in trusted.split(",") if t.strip()} if trusted else set()
+
+    client_ip = request.client.host if request.client else None
+
+    # 仅当请求来自受信任代理时才使用 X-Forwarded-For
+    if client_ip and client_ip in trusted_proxies:
+        forwarded = request.headers.get("X-Forwarded-For")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+        real_ip = request.headers.get("X-Real-IP")
+        if real_ip:
+            return real_ip.strip()
+
     if request.client and request.client.host:
         return request.client.host
     return "unknown"

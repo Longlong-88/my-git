@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Query
 
 from src.analysis.settings_loader import get_monitoring_config
+from src.api.dependencies import get_current_user
 from src.core.database import get_db
 from src.core.rate_limiter import rate_limit
 from src.core.structured_logging import get_structured_logger
@@ -36,7 +37,7 @@ _START_TIME = datetime.now(UTC)
 
 
 @router.get("/monitoring/status", response_model=MonitoringStatusResponse)
-def monitoring_status(db=Depends(get_db), _rate: None = Depends(rate_limit("monitoring"))):
+def monitoring_status(db=Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("monitoring"))):
     """Return aggregated monitoring subsystem status.
 
     Used by the dashboard monitoring page to show system health,
@@ -210,6 +211,7 @@ def deep_health(db=Depends(get_db), _rate: None = Depends(rate_limit("monitoring
 def api_slo_status(
     window_days: int = Query(7, ge=1, le=30, description="Evaluation window in days"),
     db=Depends(get_db),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("monitoring")),
 ):
     """Return SLO attainment for defined service-level indicators.
@@ -298,6 +300,7 @@ def api_slow_sessions(
     min_duration_minutes: float = Query(5.0, ge=0.5, description="Minimum session duration (minutes)"),
     limit: int = Query(20, ge=1, le=100),
     db=Depends(get_db),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("monitoring")),
 ):
     """List sessions with unusually long duration, ordered by duration descending."""
@@ -313,6 +316,7 @@ def api_slow_sessions(
 def api_latency_stats(
     days: int = Query(7, ge=1, le=90),
     db=Depends(get_db),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("monitoring")),
 ):
     """Return duration percentile statistics grouped by model."""

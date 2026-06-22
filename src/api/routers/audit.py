@@ -4,6 +4,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 
+from src.api.dependencies import get_current_user
 from src.core.database import Database, get_db
 from src.core.rate_limiter import rate_limit
 
@@ -22,6 +23,7 @@ def api_list_audit_logs(
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Database = Depends(get_db),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("audit")),
 ):
     """List audit log entries with optional filters and pagination."""
@@ -69,7 +71,7 @@ def api_list_audit_logs(
 
 
 @router.get("/audit-logs/actions")
-def api_audit_actions(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("audit"))):
+def api_audit_actions(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("audit"))):
     """Return distinct action types for filter dropdowns."""
     rows = db.fetch_all(
         "SELECT DISTINCT action FROM audit_logs ORDER BY action"
@@ -81,6 +83,7 @@ def api_audit_actions(db: Database = Depends(get_db), _rate: None = Depends(rate
 def api_audit_stats(
     days: int = Query(7, ge=1, le=90),
     db: Database = Depends(get_db),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("audit")),
 ):
     """Return audit log statistics for a given time window."""

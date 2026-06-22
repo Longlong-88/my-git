@@ -32,15 +32,15 @@ router = APIRouter()
 
 
 def _map_service_error(exc: OptimizationServiceError) -> HTTPException:
-    """Map a service-level error to the appropriate HTTPException."""
+    """将服务层中文错误消息映射为 HTTP 状态码。"""
     msg = str(exc)
-    if "already exists" in msg or "already taken" in msg:
+    if "已存在" in msg or "已被占用" in msg:
         return HTTPException(status_code=409, detail=msg)
-    if "Seed rules" in msg:
+    if "种子规则" in msg:
         return HTTPException(status_code=403, detail=msg)
-    if "not found" in msg:
+    if "未找到" in msg:
         return HTTPException(status_code=404, detail=msg)
-    if "severity must be" in msg:
+    if "严重程度" in msg:
         return HTTPException(status_code=422, detail=msg)
     return HTTPException(status_code=422, detail=msg)
 
@@ -60,8 +60,12 @@ def api_rule_templates(_rate: None = Depends(rate_limit("optimization"))):
 
 @router.get("/optimization/rules/custom")
 def api_custom_rules(db: Database = Depends(get_db), _rate: None = Depends(rate_limit("optimization"))):
+    from src.data.repositories.optimization_rule_repo import OptimizationRuleRepo
+
+    max_seed_id = max(OptimizationRuleRepo.SEED_RULE_IDS)
     rows = db.fetch_all(
-        "SELECT * FROM optimization_rules WHERE id > 8 ORDER BY created_at DESC"
+        "SELECT * FROM optimization_rules WHERE id > ? ORDER BY created_at DESC",
+        (max_seed_id,),
     )
     return [dict(r) for r in rows]
 

@@ -481,7 +481,12 @@ def _set_auth_cookies(response: JSONResponse, access_token: str, refresh_token: 
     """
     import os
 
-    secure = os.environ.get("COST_CONTROL_COOKIE_SECURE", str(_COOKIE_SECURE)).lower() != "false"
+    # 生产环境强制 Secure=True，仅 dev/staging 可通过环境变量禁用
+    env = os.environ.get("COST_CONTROL_ENV", "production").lower()
+    if env in ("dev", "development", "staging"):
+        secure = os.environ.get("COST_CONTROL_COOKIE_SECURE", str(_COOKIE_SECURE)).lower() != "false"
+    else:
+        secure = True  # 生产环境始终 HTTPS only
 
     response.set_cookie(
         key="access_token",

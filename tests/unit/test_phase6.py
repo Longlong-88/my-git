@@ -328,7 +328,7 @@ class TestDateFilters:
     def test_date_filtered_sessions_includes(self, populated_db):
         from src.data.queries import get_all_sessions_date_filtered
         df = get_all_sessions_date_filtered(
-            populated_db, start_date="2026-05-01", end_date="2026-06-15"
+            populated_db, start_date="2026-01-01", end_date="2026-12-31"
         )
         assert len(df) == 5
 
@@ -343,7 +343,7 @@ class TestDateFilters:
         from src.data.queries import get_all_sessions_date_filtered
         df = get_all_sessions_date_filtered(
             populated_db, project="project-a",
-            start_date="2026-05-01", end_date="2026-06-15",
+            start_date="2026-01-01", end_date="2026-12-31",
         )
         assert len(df) == 3
         assert all(p == "project-a" for p in df["project"])

@@ -9,23 +9,29 @@ from __future__ import annotations
 import contextlib
 import os
 import tempfile
+import uuid
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+_AUTH_KEYS_DIR = os.path.join(tempfile.gettempdir(), "test_settings_keys")
+
 
 @pytest.fixture
 def client():
     """Create a FastAPI TestClient with an isolated temp DB."""
+    os.makedirs(_AUTH_KEYS_DIR, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
     db_path = tmp.name
     tmp.close()
 
     _prev_db_path = os.environ.get("COST_CONTROL_DB_PATH")
     _prev_env = os.environ.get("COST_CONTROL_ENV")
+    _prev_key_dir = os.environ.get("COST_CONTROL_AUTH_KEY_DIR")
     os.environ["COST_CONTROL_DB_PATH"] = db_path
     os.environ["COST_CONTROL_ENV"] = "dev"
+    os.environ["COST_CONTROL_AUTH_KEY_DIR"] = _AUTH_KEYS_DIR
 
     from src.core.database import reset_db
     reset_db()
@@ -44,8 +50,30 @@ def client():
         os.environ["COST_CONTROL_ENV"] = _prev_env
     else:
         os.environ.pop("COST_CONTROL_ENV", None)
+    if _prev_key_dir is not None:
+        os.environ["COST_CONTROL_AUTH_KEY_DIR"] = _prev_key_dir
+    else:
+        os.environ.pop("COST_CONTROL_AUTH_KEY_DIR", None)
     with contextlib.suppress(PermissionError, OSError):
         Path(db_path).unlink(missing_ok=True)
+
+
+@pytest.fixture
+def auth_headers(client):
+    """注册随机用户并返回 Bearer token 的 Authorization header。"""
+    s = uuid.uuid4().hex[:8]
+    client.post("/api/v1/auth/register", json={
+        "email": f"settings_{s}@test.com",
+        "password": "TestShared123!",
+        "password_confirm": "TestShared123!",
+        "username": f"testuser_{s}",
+    })
+    resp = client.post("/api/v1/auth/login", json={
+        "email": f"settings_{s}@test.com",
+        "password": "TestShared123!",
+    })
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 class TestSettingsGetEndpoints:
@@ -112,7 +140,7 @@ class TestSettingsHistoryEndpoint:
 class TestSettingsRollbackEndpoint:
 
     def test_rollback_without_confirm_returns_400(self, client):
-        resp = client.post("/api/v1/settings/rollback/1")
+        resp = client.post("/api/v1/settings/rollback/1", json={"confirm": False})
         assert resp.status_code == 400
         data = resp.json()
         assert data["success"] is False

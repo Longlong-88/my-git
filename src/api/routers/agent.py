@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from src.api.dependencies import get_agent_service
+from src.api.dependencies import get_agent_service, get_current_user
 from src.core.rate_limiter import rate_limit
 from src.schemas import (
     AgentStatsResponse,
@@ -24,13 +24,14 @@ router = APIRouter()
 
 
 def _map_service_error(exc: AgentServiceError) -> HTTPException:
+    """将服务层中文错误消息映射为 HTTP 状态码。"""
     msg = str(exc)
-    if "not found" in msg:
+    if "未找到" in msg:
         return HTTPException(status_code=404, detail=msg)
-    if "Invalid" in msg:
-        return HTTPException(status_code=422, detail=msg)
-    if "cannot execute" in msg:
+    if "无法执行" in msg:
         return HTTPException(status_code=409, detail=msg)
+    if "无效" in msg:
+        return HTTPException(status_code=422, detail=msg)
     return HTTPException(status_code=422, detail=msg)
 
 
@@ -40,6 +41,7 @@ def _map_service_error(exc: AgentServiceError) -> HTTPException:
 def analyze_system(
     body: AnalyzeRequest,
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("analysis_run")),
 ):
     """Trigger a system bottleneck analysis.
@@ -58,6 +60,7 @@ def analyze_system(
 @router.get("/agent/status", response_model=AgentStatusResponse)
 def agent_status(
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("agent")),
 ):
     """Return the current agent status."""
@@ -72,6 +75,7 @@ def list_plans(
     offset: int = Query(0, ge=0),
     status: str | None = Query(None),
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("agent")),
 ):
     """List optimization plans with pagination."""
@@ -82,6 +86,7 @@ def list_plans(
 def create_plan(
     body: CreatePlanRequest,
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("analysis_run")),
 ):
     """Generate and persist an optimization plan from a bottleneck report."""
@@ -95,6 +100,7 @@ def create_plan(
 def get_plan(
     plan_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("agent")),
 ):
     """Get a plan with full details including bottlenecks and actions."""
@@ -111,6 +117,7 @@ def execute_plan(
     plan_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
     body: ExecuteRequest,
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("agent_execute")),
 ):
     """Execute an optimization plan (all actions or a subset).
@@ -134,6 +141,7 @@ def execution_history(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0, le=2_147_483_647),
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("agent")),
 ):
     """Get execution history, optionally filtered by plan_id."""
@@ -145,6 +153,7 @@ def execution_history(
 @router.get("/agent/stats", response_model=AgentStatsResponse)
 def agent_stats(
     svc: AgentService = Depends(get_agent_service),
+    current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("agent")),
 ):
     """Get aggregate execution statistics."""

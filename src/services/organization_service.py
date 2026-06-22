@@ -658,10 +658,11 @@ class OrganizationService:
         self, session: Session, actor: UserModel,
     ) -> list[InvitationModel]:
         """列出当前用户收到的待处理邀请。"""
+        now_utc = datetime.now(UTC)
         return session.query(InvitationModel).filter(
             InvitationModel.email == actor.email.lower(),
             InvitationModel.status == "pending",
-            InvitationModel.expires_at > datetime.now(UTC).replace(tzinfo=None),
+            InvitationModel.expires_at > now_utc,
         ).order_by(InvitationModel.created_at.desc()).all()
 
     def revoke_invitation(
