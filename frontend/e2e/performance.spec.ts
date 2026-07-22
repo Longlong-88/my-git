@@ -112,7 +112,6 @@ test.describe("Performance — No Render-Blocking", () => {
 
   test("no excessive layout shifts on initial load", async ({ page }) => {
     // Track layout shifts using PerformanceObserver
-    let clsScore = 0;
 
     await page.evaluate(() => {
       new PerformanceObserver((list) => {

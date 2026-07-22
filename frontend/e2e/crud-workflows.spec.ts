@@ -91,10 +91,6 @@ test.describe("CRUD — Projects", () => {
       await projectCard.hover();
       await page.waitForTimeout(300);
 
-      // Look for delete (trash) icon — find buttons with red/danger color inside the card
-      const deleteBtn = projectCard.locator(
-        'button[class*="red"], button[class*="danger"], button:has(svg[class*="Trash"])',
-      );
       // Fallback: look for any button that has a trash-like class
       const allBtns = projectCard.locator("button");
       const btnCount = await allBtns.count();

@@ -7,8 +7,6 @@ import { test, expect } from "@playwright/test";
  * 使用 data-testid 选择器，防御式断言（元素不可用时跳过）
  */
 
-const API_BASE = "http://localhost:8000/api/v1";
-
 test.describe("Auth Flow — Login", () => {
   test("login success redirects to home", async ({ page }) => {
     await page.goto("/login");

@@ -113,15 +113,16 @@ export function DataTable<T extends Record<string, any>>({
       if (aVal == null) return 1;
       if (bVal == null) return -1;
 
-      let cmp = 0;
       if (typeof aVal === "number" && typeof bVal === "number") {
-        cmp = aVal - bVal;
+        const cmp = aVal - bVal;
+        return sort.direction === "asc" ? cmp : -cmp;
       } else if (typeof aVal === "string" && typeof bVal === "string") {
-        cmp = aVal.localeCompare(bVal);
+        const cmp = aVal.localeCompare(bVal);
+        return sort.direction === "asc" ? cmp : -cmp;
       } else {
-        cmp = String(aVal).localeCompare(String(bVal));
+        const cmp = String(aVal).localeCompare(String(bVal));
+        return sort.direction === "asc" ? cmp : -cmp;
       }
-      return sort.direction === "asc" ? cmp : -cmp;
     });
   }, [filtered, sort]);
 

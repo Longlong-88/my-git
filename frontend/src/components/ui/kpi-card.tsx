@@ -33,8 +33,6 @@ export function KpiCard({
   value,
   subText,
   trend,
-  accent: _accent = false,
-  accentColor: _accentColor,
   className,
 }: KpiCardProps) {
   const TrendIcon = trend === "up"

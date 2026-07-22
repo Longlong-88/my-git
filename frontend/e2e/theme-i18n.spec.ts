@@ -57,8 +57,6 @@ test.describe("Theme & i18n — Language", () => {
       await langBtn.first().click();
       await page.waitForTimeout(500);
 
-      const selectedLang = await langBtn.first().textContent();
-
       // Reload page
       await page.reload();
       await page.waitForTimeout(1_000);
@@ -159,7 +157,7 @@ test.describe("Theme & i18n — Dark Mode", () => {
     await expect(page.getByTestId("kpi-total-cost")).toBeVisible({ timeout: 10_000 });
 
     // Check that dark class is still present
-    const hasDark = await page.evaluate(() =>
+    await page.evaluate(() =>
       document.documentElement.classList.contains("dark"),
     );
     // May be removed by app logic — just verify page loaded

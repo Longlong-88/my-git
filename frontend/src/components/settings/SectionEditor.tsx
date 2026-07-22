@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { settingsApi } from "@/services/api";
@@ -24,42 +24,50 @@ interface Props {
 export default function SectionEditor({ section, originalData, onDirtyChange }: Props) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [editingData, setEditingData] = useState<Record<string, unknown>>({});
+  const [editingData, setEditingData] = useState<Record<string, unknown>>(
+    () => structuredClone(originalData || {}),
+  );
   const [isDirty, setIsDirty] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Sync editing data when original data changes
+  const handleDirtyChange = useCallback(
+    (newDirty: boolean) => {
+      setIsDirty(newDirty);
+      onDirtyChange?.(newDirty);
+    },
+    [onDirtyChange],
+  );
+
+  // Track section.key to sync external data changes (e.g. navigating between sections)
+  const prevSectionKey = useRef(section.key);
   useEffect(() => {
-    if (originalData) {
+    if (prevSectionKey.current !== section.key && originalData) {
       setEditingData(structuredClone(originalData));
       setIsDirty(false);
+      onDirtyChange?.(false);
     }
-  }, [section.key, originalData]);
-
-  // Notify parent of dirty state changes
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    prevSectionKey.current = section.key;
+  }, [section.key, originalData, onDirtyChange]);
 
   const handleFieldChange = useCallback((key: string, value: unknown) => {
     setEditingData((prev) => ({ ...prev, [key]: value }));
-    setIsDirty(true);
+    handleDirtyChange(true);
     setSaveMessage(null);
-  }, []);
+  }, [handleDirtyChange]);
 
   const handleReset = useCallback(() => {
     if (originalData) {
       setEditingData(structuredClone(originalData));
-      setIsDirty(false);
+      handleDirtyChange(false);
       setSaveMessage(null);
     }
-  }, [originalData]);
+  }, [originalData, handleDirtyChange]);
 
   const saveMutation = useMutation({
     mutationFn: (data: Record<string, unknown>) => settingsApi.updateSection(section.key, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] });
-      setIsDirty(false);
+      handleDirtyChange(false);
       setSaveMessage({ type: "success", text: t("settings.saveSuccess") });
       setTimeout(() => setSaveMessage(null), 3000);
     },

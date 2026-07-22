@@ -7,7 +7,7 @@
     - 键盘导航 (↑↓ 选择，Enter 确认，Esc 关闭)
 */
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
@@ -44,7 +44,7 @@ const PALETTE_ITEMS: PaletteItem[] = [
   { id: "chat", label: "Chat", labelKey: "nav.chat", path: "/chat", icon: MessageSquare, keywords: ["ask", "query", "nlp"], group: "工具" },
 ];
 
-// ── 最近访问 ──────────────────────────────────────────────────────────────────
+// ── 最近访问 (模块级函数, 不导出) ─────────────────────────────────────────────
 
 const RECENT_KEY = "recent_pages";
 
@@ -81,11 +81,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  // 最近访问
-  const [recentPaths, setRecentPaths] = useState<string[]>([]);
-  useEffect(() => {
-    if (open) setRecentPaths(getRecentPages());
-  }, [open]);
+  // 最近访问 — 直接读取 localStorage（同步操作，无需 state）
+  const recentPaths = useMemo(() => (open ? getRecentPages() : []), [open]);
 
   // 搜索过滤
   const filtered = query.trim()
@@ -100,37 +97,47 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     : PALETTE_ITEMS;
 
   // 将最近访问的页面排到最前面
-  const sorted = [...filtered].sort((a, b) => {
-    const aIdx = recentPaths.indexOf(a.path);
-    const bIdx = recentPaths.indexOf(b.path);
-    if (aIdx !== -1 && bIdx === -1) return -1;
-    if (aIdx === -1 && bIdx !== -1) return 1;
-    if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-    return 0;
-  });
+  const sorted = useMemo(() =>
+    [...filtered].sort((a, b) => {
+      const aIdx = recentPaths.indexOf(a.path);
+      const bIdx = recentPaths.indexOf(b.path);
+      if (aIdx !== -1 && bIdx === -1) return -1;
+      if (aIdx === -1 && bIdx !== -1) return 1;
+      if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+      return 0;
+    }),
+    [filtered, recentPaths],
+  );
 
-  // 重置选择索引
-  useEffect(() => {
+  // 查询变更时重置选择
+  const handleQueryChange = (value: string) => {
+    setQuery(value);
     setSelectedIndex(0);
-  }, [query]);
+  };
 
-  // 聚焦输入框
+  // 打开时聚焦; 关闭时重置
+  const prevOpen = useRef(false);
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
-      setQuery("");
+    if (open && !prevOpen.current) {
+      requestAnimationFrame(() => inputRef.current?.focus());
     }
+    prevOpen.current = open;
   }, [open]);
+
+  const handleClose = useCallback(() => {
+    setQuery("");
+    setSelectedIndex(0);
+    onClose();
+  }, [onClose]);
 
   // 键盘导航
   const handleSelect = useCallback(
     (item: PaletteItem) => {
       addRecentPage(item.path);
       navigate(item.path);
-      onClose();
+      handleClose();
     },
-    [navigate, onClose],
+    [navigate, handleClose],
   );
 
   const handleKeyDown = useCallback(
@@ -147,10 +154,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           handleSelect(sorted[selectedIndex]);
         }
       } else if (e.key === "Escape") {
-        onClose();
+        handleClose();
       }
     },
-    [selectedIndex, sorted, onClose, handleSelect],
+    [selectedIndex, sorted, handleClose, handleSelect],
   );
 
   return (
@@ -163,7 +170,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/40 z-50"
-            onClick={onClose}
+            onClick={handleClose}
           />
 
           {/* 面板 */}
@@ -182,7 +189,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   ref={inputRef}
                   type="text"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => handleQueryChange(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder={t("common.searchPlaceholder", "搜索页面...")}
                   className="flex-1 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
@@ -243,5 +250,3 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     </AnimatePresence>
   );
 }
-
-export { addRecentPage };
