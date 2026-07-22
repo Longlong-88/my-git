@@ -1,0 +1,73 @@
+# ============================================================================
+# AI Cost Control Expert — Grafana Alerting 通知渠道配置 v2.0
+# ============================================================================
+# 在 Grafana 内部配置 AlertManager 作为默认告警引擎
+# 也支持 Grafana 原生告警直接发送到 Slack
+# ============================================================================
+
+apiVersion: 1
+
+# ── 联系人/通知渠道 ────────────────────────────────────────────────────────
+contactPoints:
+  - name: "slack-critical"
+    type: slack
+    settings:
+      recipient: "#alerts-critical"
+      url: "${SLACK_WEBHOOK_URL}"
+      title: '【{{ .Alerts | len }} 条告警】{{ range .Alerts }}{{ .Labels.alertname }} {{ end }}'
+      text: |
+        {{ range .Alerts }}
+        *告警:* {{ .Annotations.summary }}
+        *详情:* {{ .Annotations.description }}
+        *严重级别:* {{ .Labels.severity }}
+        *时间:* {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+        {{ end }}
+    disableResolveMessage: false
+
+  - name: "slack-warning"
+    type: slack
+    settings:
+      recipient: "#alerts-warning"
+      url: "${SLACK_WEBHOOK_URL}"
+      title: '【{{ .Alerts | len }} 条告警】{{ range .Alerts }}{{ .Labels.alertname }} {{ end }}'
+      text: |
+        {{ range .Alerts }}
+        *告警:* {{ .Annotations.summary }}
+        *详情:* {{ .Annotations.description }}
+        *时间:* {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+        {{ end }}
+    disableResolveMessage: true
+
+  - name: "email-ops"
+    type: email
+    settings:
+      addresses: "ops@costcontrol.cc"
+      singleEmail: true
+    disableResolveMessage: false
+
+# ── 通知策略 (路由) ────────────────────────────────────────────────────────
+policies:
+  # 默认: 无通知 (由 AlertManager 处理)
+  - receiver: "slack-critical"
+    group_by: ["alertname", "severity"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+    matchers:
+      - severity = critical
+
+  - receiver: "slack-warning"
+    group_by: ["alertname"]
+    group_wait: 1m
+    group_interval: 10m
+    repeat_interval: 6h
+    matchers:
+      - severity = warning
+
+  - receiver: "email-ops"
+    group_by: ["alertname"]
+    group_wait: 5m
+    group_interval: 30m
+    repeat_interval: 12h
+    matchers:
+      - category = system

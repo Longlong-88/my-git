@@ -1,0 +1,115 @@
+# ============================================================================
+# AI Cost Control Expert — Promtail 日志采集配置 v2.0
+# ============================================================================
+# 采集来源: Backend JSON 日志 · Nginx 日志 · 系统日志
+# 输出目标: Loki (http://loki:3100)
+# ============================================================================
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/promtail_positions.yaml
+
+# ── 客户端: 推送至 Loki ───────────────────────────────────────────────────
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    batchsize: 1048576     # 1MB 批次
+    batchwait: 5s
+    timeout: 10s
+    external_labels:
+      app: cost-control
+      env: production
+
+# ── 采集配置 ──────────────────────────────────────────────────────────────
+scrape_configs:
+  # ── 1. Backend 应用日志 (JSON 格式, 自动解析字段) ────────────────────
+  - job_name: backend-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          service: backend
+          component: api
+          __path__: /var/log/backend/cost_control*.log
+    pipeline_stages:
+      # JSON 解析: level, logger, module, request_id, trace_id 等字段自动提取
+      - json:
+          expressions:
+            level: level
+            logger: logger
+            module: module
+            lineno: lineno
+            request_id: request_id
+            trace_id: trace_id
+            span_id: span_id
+      # 将 level 设为日志级别标签
+      - labels:
+          level: ""
+          module: ""
+          request_id: ""
+      # 为 ERROR/CRITICAL 日志添加告警标记
+      - match:
+          selector: '{level=~"ERROR|CRITICAL"}'
+          stages:
+            - static_labels:
+                alertable: "true"
+
+  # ── 2. Nginx 访问日志 (JSON 格式) ────────────────────────────────────
+  - job_name: nginx-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          service: nginx
+          component: proxy
+          __path__: /var/log/nginx/access*.log
+    pipeline_stages:
+      - json:
+          expressions:
+            time: time
+            remote_addr: remote_addr
+            method: method
+            path: path
+            status: status
+            body_bytes: body_bytes
+            request_time: request_time
+            upstream_time: upstream_time
+      - labels:
+          status: ""
+          method: ""
+          path: ""
+
+  # ── 3. Nginx 错误日志 ────────────────────────────────────────────────
+  - job_name: nginx-error-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          service: nginx
+          component: proxy
+          log_type: error
+          __path__: /var/log/nginx/error*.log
+
+  # ── 4. 系统日志 (auth, syslog, kernel) ───────────────────────────────
+  - job_name: system-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          service: system
+          component: host
+          __path__: /var/log/host/auth.log
+      - targets:
+          - localhost
+        labels:
+          service: system
+          component: host
+          __path__: /var/log/host/syslog
+      - targets:
+          - localhost
+        labels:
+          service: system
+          component: host
+          __path__: /var/log/host/kern.log

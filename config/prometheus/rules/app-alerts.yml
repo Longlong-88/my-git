@@ -1,0 +1,361 @@
+# ============================================================================
+# AI Cost Control Expert — Prometheus 告警规则 v2.0
+# ============================================================================
+# 覆盖: API 可用性 · 延迟 · 错误率 · 业务指标 · 系统资源 · 缓存 · 预算
+# ============================================================================
+
+groups:
+  # ═══════════════════════════════════════════════════════════════════════
+  # 1. API 可用性与延迟告警
+  # ═══════════════════════════════════════════════════════════════════════
+  - name: api_alerts
+    interval: 30s
+    rules:
+      # ── API 高错误率 (5xx) ──────────────────────────────────────────
+      - alert: ApiHighErrorRate
+        expr: |
+          (
+            sum(rate(cost_control_http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(cost_control_http_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          category: api
+          component: backend
+        annotations:
+          summary: "API 5xx 错误率超过 5%"
+          description: >
+            {{ $labels.service }} 的 5xx 错误率为
+            {{ $value | humanizePercentage }}（阈值 5%），
+            最近 5 分钟内请求总数：{{ with query "sum(increase(cost_control_http_requests_total[5m]))" }}{{ . | first | value | printf "%.0f" }}{{ end }}。
+          runbook_url: "https://costcontrol.cc/docs/runbooks/api-high-error-rate"
+          dashboard_url: "https://costcontrol.cc/grafana/d/cost-control-api-overview"
+
+      # ── API 高延迟 (P95) ───────────────────────────────────────────
+      - alert: ApiHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(cost_control_http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 2.0
+        for: 10m
+        labels:
+          severity: warning
+          category: api
+          component: backend
+        annotations:
+          summary: "API P95 延迟超过 2 秒"
+          description: >
+            P95 延迟为 {{ $value | humanizeDuration }}（阈值 2s），
+            表明可能存在慢查询、下游服务超时或资源瓶颈。
+          runbook_url: "https://costcontrol.cc/docs/runbooks/api-high-latency"
+          dashboard_url: "https://costcontrol.cc/grafana/d/cost-control-api-overview"
+
+      # ── API 端点不可用 ──────────────────────────────────────────────
+      - alert: ApiInstanceDown
+        expr: |
+          up{job="cost-control-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          category: api
+          component: backend
+        annotations:
+          summary: "API 端点 {{ $labels.instance }} 不可用"
+          description: >
+            Prometheus 无法抓取 {{ $labels.instance }} 的 /metrics 端点，
+            持续时间超过 2 分钟。请检查容器健康状态和日志。
+          runbook_url: "https://costcontrol.cc/docs/runbooks/api-down"
+
+      # ── 请求速率突增检测 ────────────────────────────────────────────
+      - alert: ApiRequestRateSpike
+        expr: |
+          sum(rate(cost_control_http_requests_total[5m]))
+          > 3 * sum(rate(cost_control_http_requests_total[1h]))
+        for: 5m
+        labels:
+          severity: warning
+          category: api
+          component: backend
+        annotations:
+          summary: "API 请求速率突增 (3x 基线)"
+          description: >
+            当前 5 分钟请求速率是过去 1 小时的 3 倍以上。
+            可能原因：爬虫、DDoS、批量调用或使用量突增。
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 2. 系统资源告警
+  # ═══════════════════════════════════════════════════════════════════════
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # ── CPU 使用率过高 ───────────────────────────────────────────────
+      - alert: HighCpuUsage
+        expr: |
+          (
+            1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)
+          ) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+          category: system
+          component: host
+        annotations:
+          summary: "CPU 使用率 > 90% 持续 10 分钟"
+          description: >
+            实例 {{ $labels.instance }} 的 CPU 使用率为
+            {{ $value | printf "%.1f" }}%。
+
+      # ── 内存使用率过高 ───────────────────────────────────────────────
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+          ) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+          category: system
+          component: host
+        annotations:
+          summary: "内存使用率 > 85% 持续 10 分钟"
+          description: >
+            可用内存仅剩 {{ with query "node_memory_MemAvailable_bytes" }}{{ . | first | value | humanize1024 }}{{ end }}，
+            使用率 {{ $value | printf "%.1f" }}%。
+
+      # ── 磁盘空间不足 ─────────────────────────────────────────────────
+      - alert: LowDiskSpace
+        expr: |
+          (
+            node_filesystem_avail_bytes{mountpoint="/"}
+            / node_filesystem_size_bytes{mountpoint="/"}
+          ) * 100 < 15
+        for: 5m
+        labels:
+          severity: critical
+          category: system
+          component: host
+        annotations:
+          summary: "根分区磁盘剩余空间 < 15%"
+          description: >
+            根分区的可用空间仅剩
+            {{ with query "node_filesystem_avail_bytes{mountpoint=\"/\"}" }}{{ . | first | value | humanize1024 }}{{ end }}，
+            使用率 {{ $value | printf "%.1f" }}%。
+
+      # ── 磁盘空间告警 (预警) ───────────────────────────────────────────
+      - alert: DiskSpaceWarning
+        expr: |
+          (
+            node_filesystem_avail_bytes{mountpoint="/"}
+            / node_filesystem_size_bytes{mountpoint="/"}
+          ) * 100 < 25
+        for: 15m
+        labels:
+          severity: warning
+          category: system
+          component: host
+        annotations:
+          summary: "根分区磁盘剩余空间 < 25%"
+          description: >
+            根分区空间使用率 {{ $value | printf "%.1f" }}%，建议提前清理。
+
+      # ── 高负载 ────────────────────────────────────────────────────────
+      - alert: HighSystemLoad
+        expr: |
+          node_load15 / count(node_cpu_seconds_total{mode="idle"}) by (instance) > 2.0
+        for: 15m
+        labels:
+          severity: warning
+          category: system
+          component: host
+        annotations:
+          summary: "系统 15 分钟负载超过 CPU 核心数的 2 倍"
+          description: >
+            15 分钟平均负载 / CPU 核心数 = {{ $value | printf "%.2f" }}。
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 3. 业务指标告警
+  # ═══════════════════════════════════════════════════════════════════════
+  - name: business_alerts
+    interval: 60s
+    rules:
+      # ── 成本突增 (日对比) ─────────────────────────────────────────────
+      - alert: DailyCostSpike
+        expr: |
+          increase(cost_control_cost_rmb_total[1h])
+          > 3 * (increase(cost_control_cost_rmb_total[24h]) / 24)
+        for: 10m
+        labels:
+          severity: warning
+          category: business
+          component: cost
+        annotations:
+          summary: "1 小时内成本暴增 (3x 小时均值)"
+          description: >
+            最近 1 小时成本：¥{{ $value | printf "%.2f" }}，
+            过去 24 小时均值：¥{{ with query "increase(cost_control_cost_rmb_total[24h]) / 24" }}{{ . | first | value | printf "%.2f" }}{{ end }}。
+          runbook_url: "https://costcontrol.cc/docs/runbooks/cost-spike"
+
+      # ── 会话数异常下降 ───────────────────────────────────────────────
+      - alert: SessionVolumeDrop
+        expr: |
+          sum(rate(cost_control_sessions_total[15m]))
+          < 0.1 * sum(rate(cost_control_sessions_total[24h]))
+        for: 15m
+        labels:
+          severity: critical
+          category: business
+          component: usage
+        annotations:
+          summary: "会话量骤降 (> 90%)"
+          description: >
+            15 分钟内会话速率仅为过去 24 小时均值的
+            {{ $value | humanizePercentage }}。可能 API 密钥失效或集成故障。
+
+      # ── 活跃用户数异常 ────────────────────────────────────────────────
+      - alert: ActiveUsersAnomaly
+        expr: |
+          abs(cost_control_active_users - cost_control_active_users offset 1h)
+          > 0.5 * cost_control_active_users offset 1h
+        for: 10m
+        labels:
+          severity: info
+          category: business
+          component: users
+        annotations:
+          summary: "活跃用户数波动 > 50%"
+          description: >
+            活跃用户数从 1 小时前的 {{ with query "cost_control_active_users offset 1h" }}{{ . | first | value | printf "%.0f" }}{{ end }}
+            变为 {{ with query "cost_control_active_users" }}{{ . | first | value | printf "%.0f" }}{{ end }}。
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 4. 缓存与 Redis 告警
+  # ═══════════════════════════════════════════════════════════════════════
+  - name: cache_alerts
+    interval: 30s
+    rules:
+      # ── 缓存命中率过低 ────────────────────────────────────────────────
+      - alert: LowCacheHitRate
+        expr: |
+          (
+            rate(cost_control_cache_hits_total{tier="L2"}[5m])
+            /
+            (rate(cost_control_cache_hits_total{tier="L2"}[5m])
+             + rate(cost_control_cache_misses_total{tier="L2"}[5m]))
+          ) < 0.5
+        for: 10m
+        labels:
+          severity: warning
+          category: cache
+          component: redis
+        annotations:
+          summary: "L2 缓存 (Redis) 命中率 < 50%"
+          description: >
+            当前命中率 {{ $value | humanizePercentage }}，
+            可能原因：缓存 TTL 过短、缓存空间不足或数据访问模式改变。
+
+      # ── Redis 连接断开 ────────────────────────────────────────────────
+      - alert: RedisConnectionDown
+        expr: |
+          cost_control_redis_connected == 0
+        for: 2m
+        labels:
+          severity: critical
+          category: cache
+          component: redis
+        annotations:
+          summary: "Redis 连接不可用"
+          description: >
+            Redis 连接状态为 0，缓存和速率限制功能可能受影响。
+            请检查 Redis 容器和网络连接。
+
+      # ── 缓存熔断器打开 ────────────────────────────────────────────────
+      - alert: CacheCircuitBreakerOpen
+        expr: |
+          cost_control_cache_circuit_breaker_state == 1
+        for: 5m
+        labels:
+          severity: warning
+          category: cache
+          component: redis
+        annotations:
+          summary: "缓存熔断器已打开 (OPEN 状态)"
+          description: >
+            缓存操作已暂停以保护系统。可能是 Redis 延迟过高或超时。
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 5. 数据库告警
+  # ═══════════════════════════════════════════════════════════════════════
+  - name: database_alerts
+    interval: 60s
+    rules:
+      # ── 数据库连接池耗尽 ──────────────────────────────────────────────
+      - alert: DbPoolExhausted
+        expr: |
+          (
+            cost_control_db_pool_checked_out
+            / cost_control_db_pool_size
+          ) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          category: database
+          component: sqlalchemy
+        annotations:
+          summary: "数据库连接池使用率 > 80%"
+          description: >
+            已借出 {{ with query "cost_control_db_pool_checked_out" }}{{ . | first | value | printf "%.0f" }}{{ end }}
+            / 池大小 {{ with query "cost_control_db_pool_size" }}{{ . | first | value | printf "%.0f" }}{{ end }}。
+
+      # ── PostgreSQL 宕机 (如使用 PG) ───────────────────────────────────
+      - alert: PostgresInstanceDown
+        expr: |
+          up{job="postgres-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          category: database
+          component: postgres
+        annotations:
+          summary: "PostgreSQL Exporter 不可用"
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 6. 安全告警
+  # ═══════════════════════════════════════════════════════════════════════
+  - name: security_alerts
+    interval: 60s
+    rules:
+      # ── 高 4xx 错误率 (可疑请求) ──────────────────────────────────────
+      - alert: High4xxRate
+        expr: |
+          (
+            sum(rate(cost_control_http_requests_total{status=~"4.."}[5m]))
+            /
+            sum(rate(cost_control_http_requests_total[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: info
+          category: security
+          component: api
+        annotations:
+          summary: "高 4xx 错误率 > 50%"
+          description: >
+            4xx 错误率为 {{ $value | humanizePercentage }}，
+            可能存在暴力破解、过期 token 重放攻击或配置错误。
+
+      # ── 高 401 错误率 ─────────────────────────────────────────────────
+      - alert: HighAuthFailures
+        expr: |
+          rate(cost_control_http_requests_total{status="401"}[5m]) > 0.5
+        for: 10m
+        labels:
+          severity: info
+          category: security
+          component: auth
+        annotations:
+          summary: "认证失败速率异常 (> 0.5/s)"
+          description: >
+            401 错误速率为 {{ $value | printf "%.2f" }}/s，
+            可能存在暴力破解尝试。

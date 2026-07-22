@@ -1,0 +1,33 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# AI Cost Control Expert — Safety 依赖漏洞策略 (v2.0)
+# ══════════════════════════════════════════════════════════════════════════════
+# 用法: safety check --policy-file config/security/safety-policy.yml
+# 用法: safety scan --policy-file config/security/safety-policy.yml
+# ══════════════════════════════════════════════════════════════════════════════
+
+version: "2.0"
+
+# ── 安全门禁 ─────────────────────────────────────────────────────────────────
+security:
+  # CVSS v3 阈值: >=7.0 高危必须修复
+  cvss-severity-threshold: 7.0
+
+  # 忽略已知的误报 (记录 CVE 编号和忽略原因)
+  ignore-vulnerabilities:
+    # 示例: 如果某个 CVE 不适用于此项目 (非受影响版本或不可利用)
+    # - CVE-2024-XXXXX:
+    #     reason: "不影响 — 仅在使用 PostgreSQL 15.0 以下版本时触发，我们使用 16.x"
+    #     expires: "2026-12-31"
+
+# ── 扫描配置 ─────────────────────────────────────────────────────────────────
+scan:
+  # 扫描范围
+  include:
+    - requirements.txt
+    - pyproject.toml
+  # 排除开发依赖 (可选, CI 中通常关闭)
+  # exclude-dev: true
+
+# ── CI 集成 ──────────────────────────────────────────────────────────────────
+# safety scan --policy-file config/security/safety-policy.yml --output json > safety-report.json
+# safety check --policy-file config/security/safety-policy.yml --json

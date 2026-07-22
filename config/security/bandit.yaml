@@ -1,0 +1,30 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# AI Cost Control Expert — Bandit SAST 配置 (v2.0)
+# ══════════════════════════════════════════════════════════════════════════════
+# 用法: bandit -c config/security/bandit.yaml -r src/ -ll
+# CI:   bandit -c config/security/bandit.yaml -r src/ -ll -f json -o bandit-report.json
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ── 全局排除目录 ─────────────────────────────────────────────────────────────
+exclude_dirs:
+  - tests/
+  - .venv/
+  - venv/
+  - .git/
+  - build/
+  - dist/
+  - frontend/
+
+# ── 跳过 (已缓解的误报) ──────────────────────────────────────────────────────
+skips:
+  # B311: random 用于非安全敏感场景 (演示数据种子、测试工具)
+  - B311: src/utils/
+  # B101: assert 在 API 路由中用于提前返回, 不涉及安全决策
+  - B101: src/api/
+  # B506: yaml_load — config_loader 已使用 yaml.safe_load, 配置文件非用户输入
+  # B108: hardcoded_tmp_directory — Docker 容器内 /tmp 非多用户共享
+  # B104: bind_all_interfaces — Docker/K8s 部署必须绑定 0.0.0.0
+
+# ── 严重性级别 (CI 使用 -ll: 低+中+高 全部报告) ────────────────────────────
+# bandit -r src/ -ll              # 开发: 全部级别
+# bandit -c this_file -r src/ -ll # CI: 使用此配置
