@@ -41,8 +41,7 @@ function getToken(): string | null {
   return null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function setTokens(access: string, refresh: string) {
+function setTokens(_access?: string, _refresh?: string) {
   // Token 由服务端 Set-Cookie 响应头设置，无需客户端存储
 }
 
