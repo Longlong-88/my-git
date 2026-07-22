@@ -7,15 +7,16 @@ Create Date: 2026-06-02
 Insert the 8 built-in optimization rules (R1—R8).
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 from sqlalchemy import text
 
+from alembic import op
+
 revision: str = "0002_seed"
-down_revision: Union[str, Sequence[str], None] = "0001"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "0001"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 SEED_RULES = [
     ("R1_OverlongPrompts", "prompt_length", 8000.0,

@@ -113,7 +113,7 @@ class TestVersionEndpoint:
         resp = client.get("/api/v1/version")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["api_version"] == "1.0.0"
+        assert data["api_version"] == "2.0.0"
         assert "supported_versions" in data
         assert "1" in data["supported_versions"]
         assert data["supported_versions"]["1"]["status"] == "stable"

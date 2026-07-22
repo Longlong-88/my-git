@@ -42,3 +42,17 @@ repos:
           - types-python-dateutil
           - types-requests
         exclude: ^tests/|^frontend/
+
+  - repo: https://github.com/Lucas-C/pre-commit-hooks-bandit
+    rev: v1.0.6
+    hooks:
+      - id: python-bandit-vulnerability-check
+        args: [-c, config/security/bandit.yaml, -ll, -r, src/]
+        files: ^src/.*\.py$
+
+  - repo: https://github.com/Lucas-C/pre-commit-hooks-safety
+    rev: v1.4.0
+    hooks:
+      - id: python-safety-dependencies-check
+        args: [--policy-file, config/security/safety-policy.yml]
+        files: ^(requirements\.txt|pyproject\.toml)$

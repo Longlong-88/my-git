@@ -1,6 +1,6 @@
 database:
   url: ''
-  path: D:\TEMP\tmpy8dop4mx.db
+  path: D:\TEMP\tmphy7i0rv7.db
   wal_mode: true
   busy_timeout_ms: 30000
   pool_size: 5
@@ -16,7 +16,7 @@ database:
     archive_dir: data/archive
     cleanup_interval_hours: 24
 ollama:
-  host: http://localhost:11434
+  host: http://localhost:11435
   model: deepseek-8b
   timeout: 60
 deepseek_api:
@@ -72,7 +72,7 @@ notifications:
     smtp_port: 587
     smtp_use_tls: true
     username_env: COST_ALERT_EMAIL_USER
-    password_env: COST_ALERT_EMAIL_PASS
+    password_env: COST_ALERT_EMAIL_USER
     from_addr: cost-alerts@example.com
     to_addrs: admin@example.com
     min_level: critical
@@ -202,179 +202,4 @@ monitoring:
     traces_sample_rate: 0.1
     profiles_sample_rate: 0.1
     environment: development
-"\x05DL":
-  򚶀:
-  - null
-  - null
-  "\U00025378*\U000427FF¨\U000951CEã\U0005FB94\x97\x1E\x06\0\U000E09A6\x1E@v­\x95r4¿\x8D\x94": {}
-  "\x83A\U00099ED9ç":
-    ¨ë:
-    - 3.1377187205688417e-293
-    - null
-    ? ''
-    : "\x9C¼\U000CDF70E<": 4.397630970707189e+16
-  "õ\x91\x91":
-    "7Î\U0008408D\x94":
-    - ? ''
-      : R±
-      "â×õ\x1F\x9B": 1850059
-    - "ñ¶xld順\U00097013æ<\x9FW\U0006D663": '#ÍCÇ'
-      ? ''
-      : null
-    '&𨅚®򛆾vêF}`':
-    - 񵸮æ󢟂
-    - -1.9887436502338325e-140
-    - "\x13¢r\U00043837Á§uï◰\U0004D482"
-    '󗧌U×:':
-      "\x17Á": 26967233225799086637056
-  '|':
-    ¤񽏩¦: null
-    Õ:
-      ê󃘙: true
-      ¤mþ󎧽: "\x84K\U00018A7F\U0007A84716¡Ï­"
-      "4\x10\U001062D9\x1Au¯": true
-  ? ''
-  : - []
-"¼`Â\x9A":
-  ­²kf°¶:
-  - []
-  - ? "\n\x9F\x90"
-    : -100
-    񹆌 G6: false
-    "*m-\U0004EC83S\x96\U0005FECD": 0.8
-  - {}
-  "\x8E": []
-"\x13\x81ÿ\x81ï":
-  NýÁ:
-  - {}
-  - -55172
-  - []
-  "\x8B\U00035CE6\U000CC1CF¢ô\U000BACD7à:ð\x91¬@x[": []
-  ? '=ã
 
-    𯩭p[¯Pu򓍝i'
-  : "E\U00019611\x1Açu\U000B6ED1Ê0": false
-  "å\x137\eî\x1A":
-  - Session deleted: -1.1765986821196001e-195
-    õ8: 'False'
-    " |\eNº": null
-  - true
-  - - null
-  ? ''
-  : - "\x91\U000ADD1A¬ü\U000E578DR,ûÖ": []
-      âaIf%fW: ì
-      𩯊[:
-      - 666
-  񺺝;¤񗙹':
-  - - - false
-      - false
-      - true
-  "h/%j\x04\x95Hv\x7F\U0010DB69÷$\x9BN\U000CF628\U000DA7F9": []
-  "ä\x95\x03B<#9\U0004DEF9\U000546B1": 2000
-  "BP\x9A´\U00045AE8":
-  - []
-  - ¿󥘬񽄒D򕺎: true
-  "\x98Á":
-    ? ''
-    : "G\U0001CBFE\x10"
-    "a£Ã\U000C5C4B\x81¤Qk\x9Eµ\U0006320Eh\x80": []
-    "i\x01":
-    - {}
-    - ', ': null
-    - - true
-      - null
-      - false
-  "\x94\x9F":
-  - 1.1810020909423032e+16
-  - - false
-  - - null
-    - null
-  򘸢񫖌«{P3: {}
-  "r\x99": []
-  "\U000EF360\x97䏹": 2.414989879557108e-67
-  "\U000C321E\U000EED1E3ý¤\x7F\U000AE25F\U00084271´Zü¤": null
-  "\x16\x1F|Ùmã\x0EG": []
-  "\x94\x80\x83\U000A7135:ꎶ±\U00042201\U0008CA8B":
-    "K\U000DBB48\U00066F2D\U000C41CC@\U00082015:¤\x10":
-      org_invitation_from: []
-      "\x96S፼\U000C0F2E\U000D3522Ý": true
-    ? ''
-    : "\x02õ\U0002D75D\x87\\Ë": []
-      í: false
-      󸕎u: {}
-    ±Á8:
-      Iå§Ý¿u:
-        Z.򖏔ýù:
-        - -104
-        - null
-        - null
-      Õ:
-        "\x18.\x99ê\x98\U0006352E~\U000FA379M\U0002FE06": -295910
-        ? ''
-        : -1968389639623
-      "\x8F":
-      - []
-      - true
-  Ø:
-    "\x1Cýö":
-      ">S\x82\U00050DFE\U000EFD4D,\x8Dõ\x82": 26196
-      ? ''
-      : "á\U000CBBEEu\x95\U000E9F0E1¼"
-  򭑚H§|èD: null
-  ½&:
-    "\U000C4E621\U0007D988²1\U0008A0F6pç\U000B81B8\U000A9C49Ë½D&¨\U000CA775úyuo\x88\x9C": {}
-    n䢼𯙚:
-    - m𪱥: 1805
-  "É\x01":
-  - - -0.001
-    - null
-  - false
-  - {}
-  Ò𝱀¡V󊳇񠦼񱇚O: {}
-  /: []
-  "\x8F\U000FD5C5#Ýuñ": null
-  "\x8F»4\U0003B39Cø6\U000DBCE1\x1EÏ": {}
-  "h\x97w\v3":
-  - null
-  - "\x98Á": false
-  - - true
-    - "\x86\U000DFA61\U00098504\U000A91F1\x91Ò<": true
-      ? ''
-      : 2.7089548813411074e+159
-    - []
-'0':
-  "0\x8F": {}
-"\x93Û":
-  ? ''
-  : []
-  "\U00055B4C\x89\x12": {}
-  "o\x7F^\U000629BC\U0005EE18m\U00049447":
-  - "\x0EP=\U000B2EB7": -20898176561
-  - {}
-  - 6199542246139236.0
-  ±h¿󃂡:
-    "V\x8A\vñ\U00079AD6T´": ''
-    "e\x94Í\x8CK[ÿ!éÍ": "\U000EB2AC\U00049853ÞÀ\rÏ"
-    "$\x14¤g": 181129
-  񆳄񦻌u: []
-  "\U000AC2EC\x9EF": []
-󃻓]MU¦ê򔕞g*:
-  "£\x15¥":
-    Oëm:
-    - {}
-    󉩲󁞘^:
-      񠝸Î:
-      - {}
-      - null
-      - {}
-      ? ''
-      : ú񻾐ü􄵕±ï@Â񲠟󽅐?: "a\x8Ar_\U0003CFCE\""
-    󏣙:
-    - {}
-    - null
-    - {}
-  ? ''
-  : ? ''
-    : ''
-  ëAÃÓ:
-    "\x8C\U0001FE71\x97-ôiø": []

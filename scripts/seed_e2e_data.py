@@ -5,7 +5,7 @@ Usage:
 
 Creates:
     - Test user (e2e@test.com / TestPass123!)
-    - 5 cost sessions across 3 projects
+    - 3 sessions + 5 cost summaries across 3 projects
     - 2 budgets
     - 3 optimization rules
 """
@@ -38,19 +38,31 @@ def seed(db_path: str) -> None:
         session.close()
 
     db = get_db()
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
 
-    # Seed cost_summaries
+    # Seed sessions (FK dependency for cost_summaries)
     projects = ["e2e-project-alpha", "e2e-project-beta", "e2e-project-gamma"]
     models = ["claude-sonnet-4-6", "claude-opus-4-7", "deepseek-v4-pro"]
-    session_ids = [uuid.uuid4().hex[:12] for _ in range(5)]
+    session_ids = [uuid.uuid4().hex[:12] for _ in range(35)]
 
     for i, sid in enumerate(session_ids):
-        hour_offset = i * 2
-        ts = (now - datetime.timedelta(hours=hour_offset)).isoformat()
+        db.execute(
+            "INSERT INTO sessions (id, project_name, model_used, status, started_at) "
+            "VALUES (?, ?, ?, 'completed', ?)",
+            (
+                sid,
+                projects[i % 3],
+                models[i % 3],
+                (now - datetime.timedelta(hours=i * 2 + 1)).isoformat(),
+            ),
+        )
+
+    # Seed cost_summaries
+    for i, sid in enumerate(session_ids):
+        ts = (now - datetime.timedelta(hours=i * 2)).isoformat()
         db.execute(
             "INSERT INTO cost_summaries "
-            "(session_id, project_name, model_used, total_cost_rmb, "
+            "(session_id, project_name, model, total_cost_rmb, "
             " total_input_tokens, total_output_tokens, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
@@ -65,45 +77,50 @@ def seed(db_path: str) -> None:
         )
 
     # Seed budgets
+    budget_names = ["E2E Alpha Budget", "E2E Beta Budget"]
     for i, proj in enumerate(projects[:2]):
         db.execute(
-            "INSERT INTO budgets (project_name, monthly_limit_rmb, alert_threshold, "
-            " alert_level, enabled, created_at) "
-            "VALUES (?, ?, ?, ?, 1, ?)",
+            "INSERT INTO budgets (name, project_name, monthly_limit_rmb, warning_pct, "
+            " critical_pct, enabled, notification_channels, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, 1, 'console', ?, ?)",
             (
+                budget_names[i],
                 proj,
                 100.0 + i * 50.0,
-                0.8,
-                "warning",
+                80.0,
+                100.0,
+                now.isoformat(),
                 now.isoformat(),
             ),
         )
 
-    # Seed auto_apply_rules
+    # Seed optimization_rules
     rules = [
-        ("E2E-rule-1", "Routing to cheaper model", "auto", "RMB <= 0.90", 1),
-        ("E2E-rule-2", "Limit token count", "suggest", "RMB > 1.00", 1),
-        ("E2E-rule-3", "Batch API calls", "auto", "RMB <= 0.70", 0),
+        ("E2E-rule-1", "auto", "RMB <= 0.90", 0.90, "Routing to cheaper model", "medium", 1),
+        ("E2E-rule-2", "suggest", "RMB > 1.00", 1.00, "Limit token count", "high", 1),
+        ("E2E-rule-3", "auto", "RMB <= 0.70", 0.70, "Batch API calls", "low", 0),
     ]
-    for name, desc, action, condition, enabled in rules:
+    for rule_name, rule_type, condition, threshold, suggestion, severity, enabled in rules:
         db.execute(
-            "INSERT INTO auto_apply_rules (name, description, action_type, "
-            " condition_sql, enabled, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (name, desc, action, condition, enabled, now.isoformat()),
+            "INSERT INTO optimization_rules (rule_name, rule_type, condition_sql, "
+            " threshold, suggestion, severity, enabled, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (rule_name, rule_type, condition, threshold, suggestion, severity, enabled, now.isoformat()),
         )
 
     # Verify
     row = db.fetch_one("SELECT COUNT(*) as cnt FROM cost_summaries")
-    print(f"Seeded {row['cnt']} cost sessions")
+    print(f"Seeded {row['cnt']} cost summaries")
 
     row = db.fetch_one("SELECT COUNT(*) as cnt FROM budgets")
     print(f"Seeded {row['cnt']} budgets")
 
-    row = db.fetch_one("SELECT COUNT(*) as cnt FROM auto_apply_rules")
-    print(f"Seeded {row['cnt']} rules")
+    row = db.fetch_one("SELECT COUNT(*) as cnt FROM optimization_rules")
+    print(f"Seeded {row['cnt']} optimization rules")
 
-    # Register test user via auth API (requires running server)
+    row = db.fetch_one("SELECT COUNT(*) as cnt FROM sessions")
+    print(f"Seeded {row['cnt']} sessions")
+
     print(f"\nTest database ready: {db_path}")
     print("Test user: e2e@test.com / TestPass123! (register via API)")
 

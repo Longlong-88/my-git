@@ -29,7 +29,7 @@ class CostControlUser(HttpUser):
 
     @task(2)
     def routing_stats(self):
-        self.client.get("/api/v1/analysis/routing-stats")
+        self.client.get("/api/v1/model-router/stats")
 
     @task(2)
     def budgets_list(self):

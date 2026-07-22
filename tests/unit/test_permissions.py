@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from src.api.exceptions import PermissionDeniedError
 from src.core.permissions import (
     OrgRole,
     check_permission,
@@ -184,7 +185,3 @@ class TestRequireOrgMember:
         dep = require_org_member()
         with pytest.raises(PermissionDeniedError, match="未选择活动组织"):
             dep(self._make_user(_active_org_id=None))
-
-
-# 需要导入 PermissionDeniedError
-from src.api.exceptions import PermissionDeniedError

@@ -10,7 +10,7 @@
 | 维度 | 状态 | 评分 |
 |------|------|------|
 | 核心功能 | Phase 1+2 全部完成，116 API + 17 前端页面 | ⭐⭐⭐⭐⭐ |
-| 代码质量 | 1074 tests，Ruff+Mypy，Pydantic v2 | ⭐⭐⭐⭐⭐ |
+| 代码质量 | 1310 tests，Ruff+Mypy，Pydantic v2 | ⭐⭐⭐⭐⭐ |
 | 部署就绪 | Docker Compose 完备，缺 CI/CD | ⭐⭐⭐⭐ |
 | 商业化 | 仅有 MIT 许可，无付费体系 | ⭐⭐ |
 | 企业特性 | RBAC/PostgreSQL 基础架构存在但未激活 | ⭐⭐ |
@@ -70,7 +70,7 @@ Week 1-2  │ Week 3-4  │ Week 5-6  │ Week 7-8  │ Week 9-10
 ### 1.2 稳定当前代码
 
 - [ ] 提交所有未提交的修改
-- [ ] 运行全量测试确保 1074 tests 通过
+- [ ] 运行全量测试确保 1310 tests 通过
 - [ ] 修复 `settings.dev.yaml.bak` 等临时文件
 - [ ] 打 Tag `v1.0.0` 作为首个稳定版
 

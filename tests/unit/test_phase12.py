@@ -225,11 +225,13 @@ class TestExecuteReportJob:
                 "html_path": "/tmp/report.html",
                 "session_count": 3,
             }
-            with mock.patch("src.scheduler.get_notifications_config", return_value=test_notif):
-                with mock.patch("src.scheduler.send_slack_webhook") as mock_slack:
-                    with mock.patch.dict("os.environ", {"SLACK_WEBHOOK_URL": "https://hooks.slack.com/test"}):
-                        _execute_report_job(job_cfg, db=populated_db)
-                    mock_slack.assert_called_once()
+            with (
+                mock.patch("src.scheduler.get_notifications_config", return_value=test_notif),
+                mock.patch("src.scheduler.send_slack_webhook") as mock_slack,
+                mock.patch.dict("os.environ", {"SLACK_WEBHOOK_URL": "https://hooks.slack.com/test"}),
+            ):
+                _execute_report_job(job_cfg, db=populated_db)
+                mock_slack.assert_called_once()
 
     def test_job_skips_slack_when_no_webhook_url(self, populated_db):
         """Slack notification skipped when webhook URL env var is empty."""
@@ -242,11 +244,13 @@ class TestExecuteReportJob:
                 "html_path": "/tmp/report.html",
                 "session_count": 3,
             }
-            with mock.patch("src.scheduler.get_notifications_config", return_value=test_notif):
-                with mock.patch("src.scheduler.send_slack_webhook") as mock_slack:
-                    with mock.patch.dict("os.environ", {}, clear=True):
-                        _execute_report_job(job_cfg, db=populated_db)
-                    mock_slack.assert_not_called()
+            with (
+                mock.patch("src.scheduler.get_notifications_config", return_value=test_notif),
+                mock.patch("src.scheduler.send_slack_webhook") as mock_slack,
+                mock.patch.dict("os.environ", {}, clear=True),
+            ):
+                _execute_report_job(job_cfg, db=populated_db)
+                mock_slack.assert_not_called()
 
     def test_job_sends_email_when_configured(self, populated_db):
         """Email notification dispatched when notify.email=True."""

@@ -1,11 +1,13 @@
-# AI Cost Control Expert — 前端重构架构方案
+# AI Cost Control Expert — 前端架构方案
+
+> 最后更新：2026-06-27 · Apple HIG v2 重构完成
 
 ## 技术栈
 
 | 层 | 选型 | 理由 |
 |---|------|------|
-| 框架 | React 18 + TypeScript (strict) | 类型安全、生态丰富 |
-| 构建 | Vite 6 | 极速 HMR、ESBuild |
+| 框架 | React 19 + TypeScript (strict) | 类型安全、生态丰富 |
+| 构建 | Vite 8 | 极速 HMR、ESBuild |
 | 样式 | Tailwind CSS 4 + CSS Variables | 原子化 + 动态主题 |
 | 组件库 | shadcn/ui (Radix primitives) | 无头组件、完全可定制 |
 | 路由 | React Router v7 | 数据加载、嵌套布局 |
@@ -19,56 +21,30 @@
 
 ---
 
-## 设计系统：Apple Glassmorphism
+## 设计系统：Apple HIG v2
 
-### 核心 Token
+遵循 Apple Human Interface Guidelines，使用纯白卡片 + 微阴影 + 蓝色强调色。
 
-```css
-:root {
-  /* 玻璃基底 */
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-dark: rgba(28, 28, 30, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
-  --glass-blur: saturate(180%) blur(20px);
+### 核心原则
 
-  /* 排版 — SF 风格 */
-  --font-sans: 'Inter', 'SF Pro Display', -apple-system, sans-serif;
-  --font-mono: 'SF Mono', 'JetBrains Mono', monospace;
+- **卡片**: `bg-white dark:bg-[#1c1c1e]` + `border border-black/[0.05]` + `rounded-2xl` + 微阴影
+- **主色调**: `#007AFF`（蓝色），`#34C759`（绿色），`#FF3B30`（红色），`#FF9500`（橙色）
+- **字体**: SF Pro Display（标题）+ SF Pro Text（正文），四档 token（display/title/body/caption）
+- **圆角**: 小元素 8px，卡片 12-16px
+- **阴影**: 统一使用 `shadow-[0_1px_3px_rgba(0,0,0,0.04)]`
+- **间距**: 4px 基础网格（4/8/12/16/20/24/32/40/48/64）
 
-  /* 圆角 — Apple 连续曲线 */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+### 禁止效果
 
-  /* 色彩 — 硅谷蓝 */
-  --accent: #0071e3;
-  --accent-light: #3395ff;
+- `glass-sheen`（扫光效果）
+- `ripple`（Material 风格波纹）
+- `backdrop-filter > 8px` 过度模糊
+- 彩色渐变边框
+- 弹簧/弹性动画（modal 除外）
 
-  /* 间距 */
-  --spacing-unit: 4px;
-}
-```
+### CSS 架构
 
-### 毛玻璃实现
-
-```css
-.glass-surface {
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--glass-shadow);
-}
-```
-
-### 动效原则
-- 页面切换：200ms ease-out opacity + translateY(4px)
-- Hover：150ms ease-out scale(1.02) + shadow increase
-- 数据加载：骨架屏 → 内容 fade in
-- 数字更新：CSS transition on number change
+7 层 `@layer` 架构：tokens → themes → base → effects → animations → components → utilities
 
 ---
 
@@ -81,16 +57,17 @@
 /sessions/:id                   # 会话详情
 /projects                       # 项目列表
 /projects/:name                 # 项目详情
-/analysis                       # 分析洞察（推荐/节省/趋势/异常）
-/analytics                      # 高级分析（归因/对比/预测）
+/analysis                       # 分析洞察
+/analytics                      # 高级分析
 /optimization                   # 优化规则引擎
 /budgets                        # 预算管理
 /alerts                         # 告警中心
-/organizations                  # 组织管理（多租户）
+/organizations                  # 组织管理
 /settings                       # 系统设置
 /monitoring                     # 监控面板
 /root-cause                     # 根因分析
 /agent                          # AI Agent 控制台
+/chat                           # 智能问答
 ```
 
 ---
@@ -106,20 +83,7 @@
           <Route path="/login" element={<LoginPage />} />
           <Route element={<AuthGuard><AppLayout /></AuthGuard>}>
             <Route index element={<Dashboard />} />
-            <Route path="sessions" element={<Sessions />} />
-            <Route path="sessions/:id" element={<SessionDetail />} />
-            <Route path="projects" element={<Projects />} />
-            <Route path="projects/:name" element={<ProjectDetail />} />
-            <Route path="analysis" element={<Analysis />} />
-            <Route path="analytics" element={<Analytics />} />
-            <Route path="optimization" element={<Optimization />} />
-            <Route path="budgets" element={<Budgets />} />
-            <Route path="alerts" element={<Alerts />} />
-            <Route path="organizations/*" element={<Organizations />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="monitoring" element={<Monitoring />} />
-            <Route path="root-cause" element={<RootCause />} />
-            <Route path="agent" element={<Agent />} />
+            ...（17 个页面路由）
           </Route>
         </Routes>
       </BrowserRouter>
@@ -132,33 +96,56 @@
 
 ```
 <AppLayout>
-  <Sidebar />           ← 毛玻璃侧边栏，可折叠
+  <Sidebar />           ← 可折叠侧边栏，Apple 风格选中态
   <main>
-    <Header />          ← 面包屑 + 搜索 + 用户菜单 + 语言切换
-    <Outlet />          ← 页面内容区
+    <Header />          ← 搜索 + 快捷键 + 通知 + 用户菜单
+    <Outlet />          ← 页面内容区，max-w-[1440px]
   </main>
 </AppLayout>
 ```
 
-### UI 原子组件清单
+### UI 组件清单
 
 ```
-GlassCard        — 毛玻璃卡片容器
-GlassPanel       — 大面积玻璃面板（表格/图表载体）
-GlassButton      — 3 变体：filled / outlined / ghost
-GlassInput       — 毛玻璃输入框
-GlassSelect      — 下拉选择
-GlassModal       — 毛玻璃弹窗
-GlassBadge       — 状态标签
-GlassTabs        — 标签切换
-GlassToggle      — 开关
-GlassTooltip     — 悬浮提示
-GlassSkeleton    — 骨架屏
-StatsCard        — KPI 数字卡片（大数字 + 趋势箭头）
-PageHeader       — 页面标题 + 操作按钮区
-EmptyState       — 空数据占位
-ErrorState       — 错误重试占位
+Apple 风格组件（v2 新增）:
+  AppleCard        — 白底卡片容器
+  AppleButton      — 3 变体：filled / outlined / ghost
+  AppleInput       — 细边框输入框 + 蓝色焦点环
+  AppleSelect      — 原生 select + ChevronDown 图标
+  AppleTable       — 斑马纹表格 + 表头小号大写
+  AppleTabs        — iOS SegmentedControl 风格
+
+保留组件（兼容 + 业务需要）:
+  GlassCard        — 卡片容器（默认 Apple 风格，glass 模式向后兼容）
+  GlassModal       — 弹窗
+  GlassBadge       — 状态标签（success/warning/danger/info/neutral）
+  GlassTabs        — 标签切换
+  GlassSkeleton    — 骨架屏
+  KpiCard          — KPI 数字卡片
+  StatusBadge      — 会话状态指示
+  DataTable        — 数据表格（排序/搜索/分页）
+  Pagination       — 分页控件
+  SegmentedControl — 分段控件
+
+已删除（v1 遗留）:
+  GlassButton → AppleButton
+  GlassInput  → AppleInput
+  GlassToggle → 已移除（零引用）
+  useRipple   → 已移除（零引用）
 ```
+
+---
+
+## 动效系统
+
+| 交互 | 效果 | 时长 |
+|------|------|------|
+| 页面入场 | opacity + translateY(8px→0) | 300ms ease [0.25,0.1,0.25,1] |
+| Button hover | scale(1.02) + 背景加深 | 150ms ease |
+| Button press | scale(0.98) | 100ms |
+| Card hover | shadow 加深 | 200ms |
+| 数据刷新 | 数字 scale 弹跳 | 400ms |
+| 列表交错 | 子元素 delay(i×50ms) | 400ms total |
 
 ---
 
@@ -186,7 +173,7 @@ ErrorState       — 错误重试占位
 - 命名空间按页面拆分（`dashboard`, `sessions`, `common`）
 - 默认语言检测：`navigator.language` → 中文/英文
 - 语言切换持久化到 localStorage
-- 数字/货币/日期使用 `Intl` API（自动跟随语言格式化）
+- 数字/货币/日期使用 `Intl` API
 
 ---
 
@@ -197,28 +184,33 @@ frontend/
 ├── index.html
 ├── vite.config.ts
 ├── tsconfig.json
-├── tailwind.config.ts
-├── postcss.config.js
 ├── package.json
 ├── public/
 │   └── favicon.svg
 └── src/
     ├── main.tsx
     ├── App.tsx
-    ├── index.css              # Tailwind + Glass tokens + 全局样式
+    ├── index.css              # 7 层 @layer CSS 架构
     ├── vite-env.d.ts
     │
     ├── components/
-    │   ├── ui/                # 玻璃原子组件
+    │   ├── ui/                # Apple 风格 + 兼容组件
+    │   │   ├── apple-card.tsx
+    │   │   ├── apple-button.tsx
+    │   │   ├── apple-input.tsx
+    │   │   ├── apple-select.tsx
+    │   │   ├── apple-table.tsx
+    │   │   ├── apple-tabs.tsx
     │   │   ├── glass-card.tsx
-    │   │   ├── glass-button.tsx
-    │   │   ├── glass-input.tsx
     │   │   ├── glass-modal.tsx
     │   │   ├── glass-badge.tsx
     │   │   ├── glass-tabs.tsx
-    │   │   ├── glass-toggle.tsx
     │   │   ├── glass-skeleton.tsx
-    │   │   ├── glass-tooltip.tsx
+    │   │   ├── data-table.tsx
+    │   │   ├── kpi-card.tsx
+    │   │   ├── status-badge.tsx
+    │   │   ├── segmented-control.tsx
+    │   │   ├── pagination.tsx
     │   │   └── index.ts
     │   ├── layout/
     │   │   ├── app-layout.tsx
@@ -227,25 +219,23 @@ frontend/
     │   │   └── auth-guard.tsx
     │   ├── charts/
     │   │   ├── cost-trend-chart.tsx
-    │   │   ├── model-distribution-chart.tsx
-    │   │   ├── budget-gauge.tsx
-    │   │   ├── savings-chart.tsx
-    │   │   └── anomaly-chart.tsx
+    │   │   └── model-distribution-chart.tsx
+    │   ├── settings/
     │   ├── stats-card.tsx
+    │   ├── page-meta.tsx
     │   ├── page-header.tsx
     │   ├── empty-state.tsx
-    │   ├── error-state.tsx
+    │   ├── status-display.tsx
+    │   ├── error-boundary.tsx
     │   └── language-switcher.tsx
     │
     ├── pages/
     │   ├── login.tsx
     │   ├── dashboard.tsx
+    │   ├── chat.tsx
+    │   ├── not-found.tsx
     │   ├── sessions/
-    │   │   ├── index.tsx        # 列表
-    │   │   └── detail.tsx       # 详情
     │   ├── projects/
-    │   │   ├── index.tsx
-    │   │   └── detail.tsx
     │   ├── analysis.tsx
     │   ├── analytics.tsx
     │   ├── optimization.tsx
@@ -255,76 +245,26 @@ frontend/
     │   ├── settings.tsx
     │   ├── monitoring.tsx
     │   ├── root-cause.tsx
+    │   ├── routing.tsx
     │   └── agent.tsx
     │
     ├── hooks/
-    │   ├── use-auth.ts
-    │   └── use-media-query.ts
-    │
     ├── services/
-    │   └── api.ts              # 统一请求封装 + 拦截器
-    │
+    │   └── api.ts
     ├── store/
-    │   ├── auth-store.ts
-    │   └── sidebar-store.ts
-    │
     ├── i18n/
-    │   ├── index.ts
-    │   ├── locales/
-    │   │   ├── zh.json
-    │   │   └── en.json
-    │   └── resources/
-    │       ├── common.ts
-    │       ├── dashboard.ts
-    │       └── ...
-    │
     ├── types/
-    │   └── api.ts              # API 响应类型定义
-    │
+    ├── styles/                 # CSS token/theme/effect/animation
     └── lib/
-        └── utils.ts            # cn() classname 合并等
 ```
 
 ---
 
-## 实施步骤（共 7 步）
+## 构建与质量
 
-### 第一步：项目脚手架
-- Vite + React + TS 初始化
-- Tailwind CSS + PostCSS 配置
-- shadcn/ui 初始化
-- 路径别名、ESLint、Prettier
-
-### 第二步：设计系统落地
-- CSS 玻璃 Token + Tailwind 扩展
-- 全部 ui/ 原子组件
-- 动效系统
-
-### 第三步：基础设施层
-- API 封装（auth 拦截器、token 刷新、错误处理）
-- 路由配置
-- i18n 中英文词条
-- Zustand store
-- 布局框架（Sidebar + Header + AuthGuard）
-
-### 第四步：认证 + Dashboard 首页
-- 登录页
-- KPI 总览卡片
-- 趋势图表
-- 模型分布饼图
-
-### 第五步：核心业务页面
-- 会话列表 + 详情
-- 项目列表 + 详情
-- 预算管理（CRUD + 仪表）
-
-### 第六步：分析引擎页面
-- 分析洞察（建议/节省/趋势/异常）
-- 高级分析（归因/对比/预测）
-- 优化规则引擎
-
-### 第七步：系统功能 + 打磨
-- 组织管理（多租户）
-- 设置 + 监控
-- 根因分析 + AI Agent
-- 响应式适配 + 动效微调
+| 指标 | 状态 |
+|------|------|
+| TypeScript | `tsc --noEmit` 零错误 |
+| 构建 (Vite) | ~1.3s，主 bundle 470KB（gzip 143KB） |
+| 测试 (Vitest) | 19 文件 / 251 测试全部通过 |
+| ESLint | 33 预存问题（非本次重构引入） |

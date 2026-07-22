@@ -305,7 +305,7 @@ docker compose -f docker-compose.demo.yml exec backend \
 # 本地运行全量测试
 cd AI-Cost-Control-Expert
 python -m pytest tests/ -x -q --tb=short
-# 预期: 1074 passed
+# 预期: 1310 passed
 ```
 
 ### 4.3 性能基准（Performance Baseline）

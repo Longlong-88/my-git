@@ -283,7 +283,17 @@ Authorization: Bearer <access_token>
 | GET | `/models` | — | `list[str]` | 所有模型名称 |
 | GET | `/models/distribution` | — | `list[ModelDistributionItem]` | 模型使用分布 |
 
-### 2.7 分析引擎 (Analysis)
+### 2.7 模型路由 (Model Router)
+
+| 方法 | 路径 | 参数 | 响应 | 说明 |
+|------|------|------|------|------|
+| POST | `/model-router/score` | `prompt_text`, `tool_count` | `ComplexityScoreResponse` | 复杂度评分 |
+| POST | `/model-router/recommend` | `complexity_score`, `thresholds?` | `RecommendModelResponse` | 模型推荐 |
+| POST | `/model-router/route` | `session_id`, `prompt_text`, `tool_count`, `thresholds?` | `RouteResponse` | 路由决策并记录 |
+| GET | `/model-router/stats` | — | `RoutingStatsResponse` | 路由统计汇总 |
+| GET | `/model-router/log` | `limit`=50 (1-500), `session_id?` | `list[RouterLogEntry]` | 路由决策日志 |
+
+### 2.8 分析引擎 (Analysis)
 
 | 方法 | 路径 | 参数 | 响应 | 说明 |
 |------|------|------|------|------|
@@ -294,14 +304,12 @@ Authorization: Bearer <access_token>
 | GET | `/analysis/project-trends` | `days`=30 (3-365) | `list[dict]` | 每个项目的费用分解 |
 | GET | `/analysis/savings-summary` | — | `dict` | 支出 vs 潜在 vs 已实施 |
 | GET | `/analysis/savings-trend` | `days`=30 (1-365) | `list[dict]` | 累计节省趋势 |
-| GET | `/analysis/routing-stats` | — | `dict` | 模型路由汇总 |
-| GET | `/analysis/router-log` | `limit`=50 (1-500) | `list[dict]` | 路由决策日志 |
 | GET | `/analysis/anomalies` | `threshold`=2.5, `window_days`=30 | `list[dict]` | Z-score 异常检测 |
 | POST | `/analysis/run-cycle` | — | `dict` | 触发完整分析周期 |
 | POST | `/analysis/score-complexity` | `prompt_text`, `tool_count` | `dict` | 复杂度评分 |
 | POST | `/analysis/recommend-model` | `complexity_score`, `thresholds?` | `dict` | 模型推荐 |
 
-### 2.8 高级分析 (Advanced Analytics)
+### 2.9 高级分析 (Advanced Analytics)
 
 | 方法 | 路径 | 参数 | 响应 | 说明 |
 |------|------|------|------|------|
@@ -318,7 +326,7 @@ Authorization: Bearer <access_token>
 
 **anomaly method 可选值**: `zscore`, `iqr`, `moving_avg`, `ensemble`
 
-### 2.9 优化规则 (Optimization)
+### 2.10 优化规则 (Optimization)
 
 | 方法 | 路径 | 参数 | 响应 | 说明 |
 |------|------|------|------|------|
@@ -353,7 +361,7 @@ Authorization: Bearer <access_token>
 - `severity`: `low` | `medium` | `high`
 - 种子规则（id 1-8）受保护不可删除/修改
 
-### 2.10 设置 (Settings)
+### 2.11 设置 (Settings)
 
 | 方法 | 路径 | 参数 | 响应 | 说明 |
 |------|------|------|------|------|
@@ -364,7 +372,7 @@ Authorization: Bearer <access_token>
 | POST | `/settings/save-version` | `comment`, `created_by` | `SaveVersionResponse` | 保存版本快照 |
 | POST | `/settings/rollback/{version_id}` | path: `version_id` (int) | `ConfigRollbackResponse` | 回滚到指定版本 |
 
-### 2.11 组织 (Organizations) — 多租户
+### 2.12 组织 (Organizations) — 多租户
 
 | 方法 | 路径 | 响应 | 说明 |
 |------|------|------|------|
@@ -386,7 +394,7 @@ Authorization: Bearer <access_token>
 
 角色枚举：`admin` > `manager` > `viewer`
 
-### 2.12 邀请 (Invitations)
+### 2.13 邀请 (Invitations)
 
 | 方法 | 路径 | 响应 | 说明 |
 |------|------|------|------|
@@ -396,7 +404,7 @@ Authorization: Bearer <access_token>
 | POST | `/invitations/accept` | `dict` | 通过 token 接受邀请 |
 | GET | `/invitations/pending` | `list[dict]` | 我的待接受邀请 |
 
-### 2.13 Root Cause Analysis
+### 2.14 Root Cause Analysis
 
 | 方法 | 路径 | 响应 | 说明 |
 |------|------|------|------|
@@ -405,7 +413,7 @@ Authorization: Bearer <access_token>
 | POST | `/root-cause/trigger` | `RCAResult` (201) | 触发根因分析 |
 | POST | `/root-cause/{analysis_id}/feedback` | `RCAResult` | 提交反馈 |
 
-### 2.14 AI Agent
+### 2.15 AI Agent
 
 | 方法 | 路径 | 响应 | 说明 |
 |------|------|------|------|
@@ -418,7 +426,7 @@ Authorization: Bearer <access_token>
 | POST | `/agent/plans` | `OptimizationPlan` (201) | 从瓶颈报告创建计划 |
 | POST | `/agent/plans/{plan_id}/execute` | `ExecutionResult` | 执行计划 Actions |
 
-### 2.15 监控 & 配置
+### 2.16 监控 & 配置
 
 | 方法 | 路径 | 响应 | 说明 |
 |------|------|------|------|

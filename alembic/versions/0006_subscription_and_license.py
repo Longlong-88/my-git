@@ -12,16 +12,17 @@ Create Date: 2026-06-22
     - 预置 4 个订阅计划 (free/pro/team/enterprise)
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
+
+import sqlalchemy as sa
 
 from alembic import op
-import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "0006_subscription_and_license"
-down_revision: Union[str, tuple[str, ...]] = ("0005_composite_indexes", "029f662383a6")
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | tuple[str, ...] = ("0005_composite_indexes", "029f662383a6")
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

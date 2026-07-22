@@ -20,8 +20,7 @@ import os
 import shutil
 import subprocess
 import sys
-import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -34,7 +33,7 @@ def backup_sqlite(db_path: str, output_dir: Path, compress: bool = True) -> Path
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"数据库文件不存在: {db_path}")
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     backup_name = f"cost_control_{timestamp}.db"
     backup_path = output_dir / backup_name
 
@@ -59,7 +58,7 @@ def backup_sqlite(db_path: str, output_dir: Path, compress: bool = True) -> Path
 
 def backup_postgres(db_url: str, output_dir: Path, compress: bool = True) -> Path:
     """使用 pg_dump 备份 PostgreSQL 数据库。"""
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     backup_name = f"cost_control_{timestamp}.sql"
     backup_path = output_dir / backup_name
 
@@ -102,11 +101,11 @@ def _extract_password(db_url: str) -> str:
 
 def cleanup_old_backups(output_dir: Path, retain_days: int) -> int:
     """删除超过保留天数的备份文件。"""
-    cutoff = datetime.now(timezone.utc) - timedelta(days=retain_days)
+    cutoff = datetime.now(UTC) - timedelta(days=retain_days)
     removed = 0
     for f in output_dir.glob("cost_control_*"):
         if f.is_file():
-            mtime = datetime.fromtimestamp(f.stat().st_mtime, tz=timezone.utc)
+            mtime = datetime.fromtimestamp(f.stat().st_mtime, tz=UTC)
             if mtime < cutoff:
                 f.unlink()
                 removed += 1
@@ -154,7 +153,7 @@ def main():
 
     try:
         if args.db_url and args.db_url.startswith("postgres"):
-            print(f"  数据库类型: PostgreSQL")
+            print("  数据库类型: PostgreSQL")
             backup_path = backup_postgres(args.db_url, output_dir, compress=not args.no_compress)
         else:
             db_path = args.db_path or str(root / "data" / "cost_control.db")

@@ -358,23 +358,10 @@ class TestBackwardCompatibility:
         assert isinstance(result, dict)
         assert "database" in result
 
-    def test_get_database_config(self):
-        from src.analysis.settings_loader import get_database_config
-        cfg = get_database_config()
-        assert "path" in cfg
-        assert "wal_mode" in cfg
-
     def test_get_optimization_config(self):
         from src.analysis.settings_loader import get_optimization_config
         cfg = get_optimization_config()
         assert "anomaly_zscore_threshold" in cfg
-
-    def test_get_cache_config(self):
-        from src.analysis.settings_loader import get_cache_config
-        cfg = get_cache_config()
-        assert "enabled" in cfg
-        assert "l1" in cfg
-        assert "l2" in cfg
 
     def test_get_notifications_config(self):
         from src.analysis.settings_loader import get_notifications_config

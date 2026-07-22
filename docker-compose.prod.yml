@@ -1,8 +1,12 @@
 # ============================================================================
-# AI Cost Control Expert — 生产环境 Docker Compose 编排
+# AI Cost Control Expert — 生产环境 Docker Compose 编排 v2.0
 # ============================================================================
-# 包含: HTTPS 反向代理 (Nginx) + API (FastAPI) + Redis + 可观测性
-# ============================================================================
+# 包含: HTTPS (Nginx) + API (FastAPI) + Redis + 全栈可观测性
+#
+# 可观测性栈:
+#   Prometheus (指标采集) + Node Exporter (系统) + Redis Exporter (缓存)
+#   + PG Exporter (数据库, 可选) + Grafana (仪表盘) + AlertManager (告警)
+#   + Loki (日志聚合) + Promtail (日志采集)
 #
 # 前置条件:
 #   1. 复制 .env.production.example → .env.production 并填写实际值
@@ -72,13 +76,15 @@ services:
     volumes:
       - backend_data:/app/data
       - backend_reports:/app/reports
+      - backend_logs:/app/data/logs
       - ./config:/app/config:ro
     environment:
       - COST_CONTROL_ENV=production
       - COST_CONTROL_API_HOST=0.0.0.0
       - COST_CONTROL_API_PORT=8000
       - COST_CONTROL_LOG_LEVEL=${LOG_LEVEL:-INFO}
-      - COST_CONTROL_LOG_FILE=/app/data/cost_control.log
+      - COST_CONTROL_LOG_FILE=/app/data/logs/cost_control.log
+      - COST_CONTROL_LOG_FORMAT=json
       # 数据库 (PostgreSQL 生产环境)
       - DATABASE_URL=${DATABASE_URL}
       - COST_CONTROL_DB_PATH=${DB_PATH:-/app/data/cost_control.db}
@@ -104,7 +110,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/ready || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -196,6 +202,10 @@ services:
     networks:
       - cc-net
 
+  # ══════════════════════════════════════════════════════════════════════════
+  # 可观测性栈: Prometheus · AlertManager · Grafana · Loki · Promtail
+  # ══════════════════════════════════════════════════════════════════════════
+
   # ── Prometheus: 指标采集 ──────────────────────────────────────────────────
   prometheus:
     image: prom/prometheus:v3.10
@@ -205,6 +215,7 @@ services:
       - "127.0.0.1:9090:9090"
     volumes:
       - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -228,6 +239,105 @@ services:
     networks:
       - cc-net
 
+  # ── AlertManager: 告警管理与通知分发 ──────────────────────────────────────
+  alertmanager:
+    image: prom/alertmanager:v0.29
+    container_name: cc-alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+      - "--web.external-url=https://${DOMAIN:-costcontrol.cc}/alertmanager"
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9093/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.25"
+    networks:
+      - cc-net
+
+  # ── Node Exporter: 宿主机系统指标 ─────────────────────────────────────────
+  node-exporter:
+    image: prom/node-exporter:v1.10
+    container_name: cc-node-exporter
+    restart: unless-stopped
+    pid: "host"
+    network_mode: "host"
+    command:
+      - "--path.rootfs=/host"
+      - "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/containerd/.+)($|/)"
+      - "--collector.systemd"
+      - "--collector.processes"
+    volumes:
+      - /:/host:ro,rslave
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.1"
+    # Note: host network mode means this doesn't join cc-net;
+    # Prometheus accesses it via host.docker.internal or the host IP
+
+  # ── Redis Exporter: Redis 运行时指标 ──────────────────────────────────────
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.70
+    container_name: cc-redis-exporter
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9121:9121"
+    environment:
+      - REDIS_ADDR=redis://redis:6379/0
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9121/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.1"
+    networks:
+      - cc-net
+
+  # ── PostgreSQL Exporter (条件启用: 仅当 PG 数据库配置时) ──────────────────
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17
+    container_name: cc-pg-exporter
+    restart: unless-stopped
+    profiles:
+      - postgres
+    ports:
+      - "127.0.0.1:9187:9187"
+    environment:
+      - DATA_SOURCE_URI=${DATABASE_URL:-}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9187/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.1"
+    networks:
+      - cc-net
+
   # ── Grafana: 可视化仪表盘 ─────────────────────────────────────────────────
   grafana:
     image: grafana/grafana:11.8.4
@@ -240,6 +350,7 @@ services:
       - ./config/grafana/datasources.yml:/etc/grafana/provisioning/datasources/default.yml:ro
       - ./config/grafana/dashboards:/etc/grafana/provisioning/dashboards/dashboards:ro
       - ./config/grafana/provisioning/dashboards/default.yml:/etc/grafana/provisioning/dashboards/default.yml:ro
+      - ./config/grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
@@ -262,11 +373,74 @@ services:
     networks:
       - cc-net
 
+  # ── Loki: 日志聚合引擎 ────────────────────────────────────────────────────
+  loki:
+    image: grafana/loki:3.6
+    container_name: cc-loki
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./config/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+      - loki_wal:/wal
+    command:
+      - "-config.file=/etc/loki/local-config.yaml"
+      - "-config.expand-env=true"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3100/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+        reservations:
+          memory: 128M
+          cpus: "0.25"
+    networks:
+      - cc-net
+
+  # ── Promtail: 日志采集代理 ─────────────────────────────────────────────────
+  promtail:
+    image: grafana/promtail:3.6
+    container_name: cc-promtail
+    restart: unless-stopped
+    volumes:
+      - ./config/promtail-config.yml:/etc/promtail/config.yml:ro
+      - backend_logs:/var/log/backend:ro
+      - nginx_logs:/var/log/nginx:ro
+      - /var/log:/var/log/host:ro
+    command:
+      - "-config.file=/etc/promtail/config.yml"
+      - "-config.expand-env=true"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9080/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.25"
+        reservations:
+          memory: 64M
+          cpus: "0.1"
+    networks:
+      - cc-net
+
   # ── Sentry (可选): 错误追踪 Self-Hosted ───────────────────────────────────
   # sentry:
   #   image: sentry:25.6.0
   #   ...
 
+# ══════════════════════════════════════════════════════════════════════════
+# 网络
+# ══════════════════════════════════════════════════════════════════════════
 networks:
   cc-net:
     name: cost_control_prod_network
@@ -274,6 +448,9 @@ networks:
     driver_opts:
       com.docker.network.bridge.name: cc-prod
 
+# ══════════════════════════════════════════════════════════════════════════
+# 持久化卷
+# ══════════════════════════════════════════════════════════════════════════
 volumes:
   redis_data:
     name: cc_redis_data
@@ -281,9 +458,17 @@ volumes:
     name: cc_backend_data
   backend_reports:
     name: cc_backend_reports
+  backend_logs:
+    name: cc_backend_logs
   nginx_logs:
     name: cc_nginx_logs
   prometheus_data:
     name: cc_prometheus_data
+  alertmanager_data:
+    name: cc_alertmanager_data
   grafana_data:
     name: cc_grafana_data
+  loki_data:
+    name: cc_loki_data
+  loki_wal:
+    name: cc_loki_wal

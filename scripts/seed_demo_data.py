@@ -2,6 +2,8 @@
 
 Inserts 14 days of realistic sessions, tool events, cost summaries,
 daily aggregates, budgets, and alerts.
+
+多租户版本: 创建默认用户和组织，所有数据关联到组织。
 """
 
 import random
@@ -11,7 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.core.database import Database, get_db, reset_db
+from src.core.database import Database, reset_db
+from src.core.security import hash_password
 
 SEED_START = date(2026, 5, 19)
 SEED_END = date(2026, 6, 1)
@@ -39,7 +42,40 @@ def seed():
 
     rng = random.Random(42)  # deterministic randomness
 
-    # ── Sessions + Cost Summaries + Tool Events ────────────────────────────
+    # ── 创建默认用户和组织 ─────────────────────────────────────────────────────
+    # 创建默认用户
+    hashed_pw = hash_password("demo1234")
+    user_result = db.execute(
+        """INSERT INTO users (email, username, hashed_password, is_superuser, email_verified, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           RETURNING id""",
+        ("demo@example.com", "demo", hashed_pw, False, True, datetime.now().isoformat()),
+    )
+    user_id = user_result.fetchone()[0]
+
+    # 创建默认组织
+    org_result = db.execute(
+        """INSERT INTO organizations (name, slug, description, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           RETURNING id""",
+        ("Demo 工作区", "demo-workspace", "演示数据组织", user_id, datetime.now().isoformat(), datetime.now().isoformat()),
+    )
+    org_id = org_result.fetchone()[0]
+
+    # 添加用户为组织 admin
+    db.execute(
+        """INSERT INTO organization_members (user_id, org_id, role, is_active, joined_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        (user_id, org_id, "admin", True, datetime.now().isoformat()),
+    )
+
+    # 更新用户的 last_active_org_id
+    db.execute(
+        """UPDATE users SET last_active_org_id = ? WHERE id = ?""",
+        (org_id, user_id),
+    )
+
+    # ── Sessions + Cost Summaries + Tool Events ─────────────────────────────────
     session_templates = [
         # (model, project, tool_distribution, base_input, base_output, duration)
         ("deepseek-v4-pro", "backend-api", ["Read", "Write", "Edit", "Bash", "Grep", "Agent"],
@@ -88,47 +124,43 @@ def seed():
             # Pricing
             price = MODEL_PRICING[model]
             api_cost = (in_tok / 1000 * price["input_per_1k"]
-                        + out_tok / 1000 * price["output_per_1k"])
+                       + out_tok / 1000 * price["output_per_1k"])
             local_cost = LOCAL_COST_PER_SESSION if model == "deepseek-8b-local" else 0.0
             total_cost = round(api_cost + local_cost, 8)
             tool_count = rng.randint(len(tools) - 2, len(tools) + 3)
             tool_count = max(2, tool_count)
             cache_hit = int(in_tok * rng.uniform(0, 0.3)) if model != "deepseek-8b-local" else 0
 
-            # Insert session
+            # Insert session (with org_id)
             db.execute(
-                """INSERT INTO sessions (id, project_name, started_at, ended_at, status, model_used, cwd)
-                   VALUES (?, ?, ?, ?, 'completed', ?, ?)""",
-                (sid, project, started, ended, model, f"/home/{project}")
+                """INSERT INTO sessions (id, org_id, project_name, started_at, ended_at, status, model_used, cwd)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (sid, org_id, project, started, ended, "completed", model, f"/home/{project}"),
             )
 
-            # Insert tool events
+            # Insert tool events (with org_id)
             for _ in range(tool_count):
                 tname = rng.choice(tools)
-                db.insert_tool_event({
-                    "session_id": sid,
-                    "tool_name": tname,
-                    "tool_input_size": rng.randint(50, 500),
-                    "tool_result_size": rng.randint(20, 300),
-                    "estimated_input_tokens": rng.randint(10, 100),
-                    "estimated_result_tokens": rng.randint(5, 50),
-                })
+                db.execute(
+                    """INSERT INTO tool_events (org_id, session_id, tool_name, tool_input_size, tool_result_size,
+                                                estimated_input_tokens, estimated_result_tokens, timestamp)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (org_id, sid, tname, rng.randint(50, 500), rng.randint(20, 300),
+                     rng.randint(10, 100), rng.randint(5, 50), datetime.now().isoformat()),
+                )
 
-            # Insert cost summary
-            db.upsert_cost_summary({
-                "session_id": sid,
-                "project_name": project,
-                "model": model,
-                "total_input_tokens": in_tok,
-                "total_output_tokens": out_tok,
-                "total_cache_hit_tokens": cache_hit,
-                "total_cost_rmb": total_cost,
-                "api_cost_rmb": api_cost,
-                "local_cost_rmb": local_cost,
-                "tool_calls_count": tool_count,
-                "duration_minutes": round(dur * rng.uniform(0.7, 1.3), 1),
-                "tokens_per_rmb": int((in_tok + out_tok) / total_cost) if total_cost > 0 else 0,
-            })
+            # Insert cost summary (with org_id)
+            db.execute(
+                """INSERT INTO cost_summaries (org_id, session_id, project_name, model, total_input_tokens,
+                                               total_output_tokens, total_cache_hit_tokens, total_cost_rmb,
+                                               api_cost_rmb, local_cost_rmb, tool_calls_count, duration_minutes,
+                                               tokens_per_rmb, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (org_id, sid, project, model, in_tok, out_tok, cache_hit, total_cost, api_cost, local_cost,
+                 tool_count, round(dur * rng.uniform(0.7, 1.3), 1),
+                 int((in_tok + out_tok) / total_cost) if total_cost > 0 else 0,
+                 datetime.now().isoformat()),
+            )
 
             all_sessions.append({
                 "sid": sid, "model": model, "project": project,
@@ -137,7 +169,7 @@ def seed():
                 "out_tok": out_tok, "day": day, "cache_hit": cache_hit,
             })
 
-    # ── Daily Aggregates (14 days) ────────────────────────────────────────
+    # ── Daily Aggregates (14 days, with org_id) ────────────────────────────────────────
     for day_offset in range(14):
         day = SEED_START + timedelta(days=day_offset)
         day_str = day.isoformat()
@@ -161,18 +193,19 @@ def seed():
             avg_tok = 0
             savings = 0.0
 
+        # 使用 INSERT OR REPLACE (date + org_id 复合主键)
         db.execute(
             """INSERT OR REPLACE INTO daily_aggregates
-               (date, total_sessions, total_input_tokens, total_output_tokens,
+               (date, org_id, total_sessions, total_input_tokens, total_output_tokens,
                 total_cost_rmb, api_cost_rmb, local_cost_rmb, dominant_model,
                 optimization_savings_rmb, avg_tokens_per_session)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (day_str, len(day_sessions), total_in, total_out,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (day_str, org_id, len(day_sessions), total_in, total_out,
              round(total_cost, 8), round(api, 8), round(local, 8),
-             dominant, savings, avg_tok)
+             dominant, savings, avg_tok),
         )
 
-    # ── Project Tracking ──────────────────────────────────────────────────
+    # ── Project Tracking (with org_id) ──────────────────────────────────────────────────
     for proj in PROJECTS:
         proj_sessions = [s for s in all_sessions if s["project"] == proj]
         if not proj_sessions:
@@ -181,31 +214,42 @@ def seed():
         last = max(s["day"] for s in proj_sessions)
         total_proj_cost = sum(s["total_cost"] for s in proj_sessions)
         saved = round(total_proj_cost * rng.uniform(0.1, 0.3), 6)
-        db.upsert_project_tracking(proj, f"/home/{proj}")
+        # 使用 org_id + project_name 复合唯一约束
+        db.execute(
+            """INSERT OR REPLACE INTO project_tracking
+               (org_id, project_name, project_path, first_session, last_session,
+                total_sessions, total_cost_rmb, estimated_cost_saved_rmb, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (org_id, proj, f"/home/{proj}", first.isoformat(), last.isoformat(),
+             len(proj_sessions), total_proj_cost, saved, datetime.now().isoformat()),
+        )
 
-    # ── Budgets (2 entries) ───────────────────────────────────────────────
+    # ── Budgets (with org_id) ─────────────────────────────────────────────────────────
     global_spend = round(sum(s["total_cost"] for s in all_sessions), 6)
     backend_spend = round(sum(s["total_cost"] for s in all_sessions if s["project"] == "backend-api"), 6)
+    # 使用实际会话的日期范围作为计费周期
+    budget_start = min(s["day"] for s in all_sessions).isoformat()
+    budget_end = max(s["day"] for s in all_sessions).isoformat()
     db.execute(
-        """INSERT OR REPLACE INTO budgets
-           (name, project_name, monthly_limit_rmb, warning_pct, critical_pct,
-            current_spend_rmb, period_start, period_end, enabled,
-            notification_channels)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        ("Global Budget", None, 100.0, 80.0, 100.0, global_spend,
-         "2026-05-19", "2026-06-01", 1, '["console"]')
+        """INSERT INTO budgets
+           (org_id, name, project_name, monthly_limit_rmb, warning_pct, critical_pct,
+            current_spend_rmb, period_start, period_end, enabled, notification_channels,
+            created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (org_id, "Global Budget", None, 100.0, 80.0, 100.0, global_spend,
+         budget_start, budget_end, True, '["console"]', datetime.now().isoformat(), datetime.now().isoformat()),
     )
     db.execute(
-        """INSERT OR REPLACE INTO budgets
-           (name, project_name, monthly_limit_rmb, warning_pct, critical_pct,
-            current_spend_rmb, period_start, period_end, enabled,
-            notification_channels)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        ("Backend API Budget", "backend-api", 50.0, 80.0, 100.0,
-         backend_spend, "2026-05-19", "2026-06-01", 1, '["console"]')
+        """INSERT INTO budgets
+           (org_id, name, project_name, monthly_limit_rmb, warning_pct, critical_pct,
+            current_spend_rmb, period_start, period_end, enabled, notification_channels,
+            created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (org_id, "Backend API Budget", "backend-api", 50.0, 80.0, 100.0,
+         backend_spend, budget_start, budget_end, True, '["console"]', datetime.now().isoformat(), datetime.now().isoformat()),
     )
 
-    # ── Optimization Log (5 entries) ──────────────────────────────────────
+    # ── Optimization Log (with org_id) ─────────────────────────────────────────────
     opt_templates = [
         (1, "seed-sess-001", "Input tokens exceeded 8000 threshold", 5000, 0.003),
         (2, "seed-sess-004", "Pro model used for simple task (3 tools)", 2000, 0.005),
@@ -215,54 +259,58 @@ def seed():
     ]
     for rule_id, sid, pattern, tokens, savings in opt_templates:
         try:
-            db.insert_optimization_log({
-                "rule_id": rule_id,
-                "session_id": sid,
-                "detected_pattern": pattern,
-                "affected_tokens": tokens,
-                "potential_savings_rmb": savings,
-            })
+            db.execute(
+                """INSERT INTO optimization_log
+                   (org_id, rule_id, session_id, detected_pattern, affected_tokens,
+                    potential_savings_rmb, was_applied, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (org_id, rule_id, sid, pattern, tokens, savings, False, datetime.now().isoformat()),
+            )
         except Exception:
             pass  # session may not exist if we changed template
 
-    # ── Alert Log (2 entries) ─────────────────────────────────────────────
+    # ── Alert Log (with org_id) ─────────────────────────────────────────────────────
     db.execute(
-        """INSERT INTO alert_log (budget_id, budget_name, alert_level, alert_title,
-           alert_message, channels_used, current_spend, monthly_limit, spend_pct)
-           VALUES (1, 'Global Budget', 'warning', 'Spending at 85%',
-           'Global monthly spend has reached 85% of the 100 RMB limit',
-           '["console"]', ?, 100.0, 85.0)""",
-        (global_spend * 0.85,)
+        """INSERT INTO alert_log
+           (org_id, budget_id, budget_name, alert_level, alert_title,
+            alert_message, channels_used, current_spend, monthly_limit, spend_pct, triggered_at)
+           VALUES (?, 1, 'Global Budget', 'warning', 'Spending at 85%',
+            'Global monthly spend has reached 85% of the 100 RMB limit',
+            '["console"]', ?, 100.0, 85.0, ?)""",
+        (org_id, global_spend * 0.85, datetime.now().isoformat()),
     )
 
-    # ── Model Router Log (3 entries) ──────────────────────────────────────
+    # ── Model Router Log (with org_id) ─────────────────────────────────────────────
     router_entries = [
         ("seed-sess-003", "Write a function to parse JSON", 34, 0.12,
-         "deepseek-v4-flash", "low complexity → flash sufficient"),
-        ("seed-sess-005", "Design a distributed rate limiter with...", 450, 0.78,
-         "deepseek-v4-pro", "high complexity → pro recommended"),
-        ("seed-sess-001", "Refactor user service to use async...", 180, 0.45,
-         "deepseek-v4-flash", "moderate complexity → flash"),
+         "deepseek-v4-flash", "low complexity -> flash sufficient"),
+        ("seed-sess-005", "Design a distributed rate limiter with", 450, 0.78,
+         "deepseek-v4-pro", "high complexity -> pro recommended"),
+        ("seed-sess-001", "Refactor user service to use async", 180, 0.45,
+         "deepseek-v4-flash", "moderate complexity -> flash"),
     ]
     for sid, snippet, plen, score, model, reason in router_entries:
         try:
             db.execute(
                 """INSERT INTO model_router_log
-                   (session_id, prompt_snippet, prompt_length, complexity_score,
-                    selected_model, decision_reason)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (sid, snippet, plen, score, model, reason)
+                   (org_id, session_id, prompt_snippet, prompt_length, complexity_score,
+                    selected_model, decision_reason, would_have_cost_rmb_if_v4,
+                    actual_estimated_cost_rmb, routed_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (org_id, sid, snippet, plen, score, model, reason, 0.0, 0.0, datetime.now().isoformat()),
             )
         except Exception:
             pass
 
     print(f"Seeded: {len(all_sessions)} sessions across 14 days")
+    print("  Default user: demo@example.com (password: demo1234)")
+    print(f"  Default organization: Demo 工作区 (id: {org_id})")
     print(f"  Projects: {len(PROJECTS)}")
     print(f"  Models: {len(MODELS)}")
-    print(f"  Daily aggregates: 14")
-    print(f"  Budgets: 2")
-    print(f"  Alerts: 1")
-    print(f"  Optimization rules: 8 (built-in)")
+    print("  Daily aggregates: 14")
+    print("  Budgets: 2")
+    print("  Alerts: 1")
+    print("  Optimization rules: 8 (built-in)")
     print(f"  Optimization log entries: {len(opt_templates)}")
     print(f"  Router decisions: {len(router_entries)}")
     print("Done!")

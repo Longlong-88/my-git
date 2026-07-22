@@ -786,7 +786,7 @@ class TestEndToEndLogFlow:
             assert parsed["request_id"] == "e2e-req-001"
             assert parsed["trace_id"] == "e2e-trace-001"
 
-        levels = [json.loads(l)["level"] for l in lines]
+        levels = [json.loads(line)["level"] for line in lines]
         assert "INFO" in levels
         assert "AUDIT" in levels
         assert "WARNING" in levels

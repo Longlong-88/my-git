@@ -10,11 +10,11 @@
 |------|------|
 | 名称 | AI Cost Control Expert |
 | 技术栈 | Python 3.12+ · FastAPI · React 19/TypeScript · SQLite |
-| 前端 | React 19 + Vite + Tailwind CSS + Radix UI · Apple Glassmorphism |
+| 前端 | React 19 + Vite 8 + Tailwind CSS 4 + Radix UI · Apple HIG v2 设计系统 |
 | 架构 | 全栈分层架构（React → API → Service → Repository → DB） |
-| 测试 | pytest · 1074 tests（unit + integration + contract） |
+| 测试 | pytest · 1310 tests（unit + integration + contract） |
 | 代码质量 | Ruff lint · Mypy type check · Pydantic v2 |
-| 文档 | PRD 见 `.omc/plans/prd-产品需求.md` · 架构见 `.omc/plans/architecture-项目结构.md` |
+| 文档 | PRD 见 `.omc/plans/prd-产品需求.md` · 架构见 `.omc/plans/architecture-项目结构.md` · 重构方案见 `.omc/plans/ai-cost-control-redesign-plan.md` |
 
 ---
 
@@ -98,9 +98,9 @@ schemas/    ← Pydantic 数据模型，纯定义
 ## 🧪 测试规范
 
 ```bash
-pytest                    # 全量运行（~964 tests）
-pytest tests/unit         # 单元测试（288）
-pytest tests/integration  # 集成测试（131）
+pytest                    # 全量运行（~1310 tests）
+pytest tests/unit         # 单元测试
+pytest tests/integration  # 集成测试
 pytest -k "test_name"     # 单个测试
 ```
 
@@ -114,12 +114,12 @@ pytest -k "test_name"     # 单个测试
 
 ```bash
 # 本地开发
-python app.py                      # 启动 API + Dashboard
+python app.py                      # 启动 API
 python app.py --api                # 仅启动 API（:8000）
-python app.py --dashboard          # 仅启动 Dashboard（:8501）
+# python app.py --dashboard         # 已弃用 — 使用 React 前端代替
 
 # Docker
-docker compose up api dashboard    # 容器启动
+docker compose up backend frontend # 容器启动
 docker compose up --build          # 重新构建后启动
 
 # 代码质量
@@ -149,6 +149,7 @@ python scripts/seed_demo_data.py   # 填充演示数据
 │   ├── plans/                   # PRD、架构设计、实现计划
 │   │   ├── prd-产品需求.md
 │   │   ├── architecture-项目结构.md
+│   │   ├── ai-cost-control-redesign-plan.md  # Apple HIG 重构方案
 │   │   └── 实现计划-任务清单.md
 │   ├── postmortems/             # 事后复盘
 │   ├── research/                # 调研报告
@@ -194,5 +195,25 @@ python scripts/seed_demo_data.py   # 填充演示数据
 
 ---
 
-> *最后更新：2026-06-17*
+> *最后更新：2026-06-28 — 深色主题重构 Phase 1-4 全部完成*
+
+## 🍎 前端深色主题改造记录 (2026-06-28)
+
+### 已完成的改造
+- **Bug 清零**: React child error 修复 + Hooks order 规范审查通过
+- **侧边栏重构**: Dock 图标式胶囊侧边栏 (56px)，替代旧 sidebar
+- **组件全量迁移**: 28 个文件 glass-* → apple-* 完成（9 个 apple 组件: card/button/input/select/tabs/table/badge/skeleton/modal）
+- **旧组件清理**: 删除 5 个 glass-* 定义文件，更新 2 个测试文件，glass 残留清零
+- **违禁效果清零**: glass-sheen/ripple/backdrop-blur-xl 全部移除，chat 页面 Apple Messages 风格
+- **CSS Token**: 深色主题完整色板 (#1C1C1E / #2C2C2E / #3A3A3C)，8px 基础网格
+- **动画系统**: 统一入场动画 (opacity 0→1, y 8→0, 300ms ease-out)，无违禁效果残留
+- **代码质量**: TypeScript 零错误 · 242 前端测试全过 · Vite 生产构建通过
+- **构建验证**: JS bundle (gzip) 139.77 kB (< 500KB)，CSS 101.74 kB
+- **E2E 回归**: 131 个 Playwright 测试全部通过（功能 + 视觉回归 + 响应式 + 可访问性 + 性能基线）
+- **Lighthouse**: Performance 90 · Accessibility 100 · Best Practices 96
+- **响应式验证**: 375px / 768px / 1200px+ 三档全部通过
+- **Phase 1-4 全部完成**: Bug 修复 → 设计基础设施 → 17 页面改造 → 打磨验证
+- **CSS @import 修复 (2026-06-28)**: `@import url("...") layer()` → `@import "..." layer()`，修复 Tailwind v4 无法正确处理 `url()` 包装的 layer 导入导致全部 CSS Token 丢失的 Bug
+
+### 全部推进完成，零遗留项
 > *本文件与项目共同演进，随需求变化持续更新。*

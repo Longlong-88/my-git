@@ -65,7 +65,7 @@
 前端：React 19 + TypeScript + Vite + Tailwind CSS + Radix UI + Zustand
 后端：Python 3.12+ / FastAPI / SQLAlchemy / Pydantic v2
 数据：SQLite（开发/小规模）/ PostgreSQL（生产）+ Redis 缓存
-测试：pytest（1074 个测试）+ schemathesis 契约测试
+测试：pytest（1310 个测试）+ schemathesis 契约测试
 质量：Ruff lint + Mypy type check + pre-commit hooks
 部署：Docker 多阶段构建 + docker-compose 编排 + Nginx 反向代理
 监控：Prometheus + Grafana + Sentry + 结构化日志
@@ -586,7 +586,7 @@ make dashboard        # 仅启动 Dashboard（端口 8501）
 cd frontend && npm run dev  # 启动前端开发服务器
 
 # ── 测试 ─────────────────────────────────────
-make test             # 全量测试（1074 个）
+make test             # 全量测试（1310 个）
 make test-unit        # 仅单元测试
 make test-integration # 仅集成测试
 make test-frontend    # 前端测试
@@ -1348,7 +1348,7 @@ AI-Cost-Control-Expert/
 │   ├── Dockerfile                 #   前端构建（Node → Nginx）
 │   └── nginx.conf                 #   前端 Nginx 配置
 │
-├── tests/                         # 测试套件（1074 个测试）
+├── tests/                         # 测试套件（1310 个测试）
 │   ├── unit/                      #   单元测试
 │   ├── integration/               #   集成测试
 │   ├── contract/                  #   契约测试

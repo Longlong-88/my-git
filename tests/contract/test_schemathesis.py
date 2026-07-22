@@ -4,6 +4,11 @@ Uses the OpenAPI schema to auto-generate test cases that verify:
   - No 500 responses on valid-looking input (robustness)
   - Response schema matches the OpenAPI spec
   - Content-Type headers are correct
+
+``filter_too_much`` health check is suppressed because endpoints that require
+auth (``/auth/me``, etc.) naturally produce 401 responses whose schema does
+not match the declared ``response_model``, causing Schemathesis to filter them.
+These endpoints are tested with real auth in integration tests.
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ import os
 import tempfile
 
 import pytest
+from hypothesis import HealthCheck, settings
 
 schemathesis = pytest.importorskip("schemathesis", reason="schemathesis not installed")
 
@@ -64,6 +70,7 @@ schema = schemathesis.pytest.from_fixture("api_schema")
 
 
 @schema.parametrize()
+@settings(suppress_health_check=[HealthCheck.filter_too_much])
 def test_no_server_errors(case):
     """Every endpoint should return < 500 when given valid-looking input."""
     response = case.call()

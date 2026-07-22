@@ -18,10 +18,6 @@ import pandas as pd
 import pytest
 
 from src.analysis.model_router import recommend_model
-from src.analysis.settings_loader import (
-    get_database_config,
-    get_logging_config,
-)
 from src.core.database import Database, reset_db
 from src.utils.logging_setup import get_logger, setup_logging
 
@@ -98,13 +94,6 @@ def db_with_findings(populated_db):
 # ── Logging Setup ────────────────────────────────────────────────────────────
 
 class TestLoggingSetup:
-    def test_get_logging_config_defaults(self):
-        config = get_logging_config()
-        assert "level" in config
-        assert "file" in config
-        assert "max_size_mb" in config
-        assert config["level"] == "INFO"
-
     def test_setup_logging_creates_logger(self, tmp_path):
         log_file = str(tmp_path / "test.log")
         with mock.patch("src.utils.logging_setup._get_logging_config") as mock_cfg:
@@ -173,13 +162,6 @@ class TestDatabaseExtensionsPhase6:
         assert row is not None
         # May be 0 if no findings for that project
         assert row["estimated_cost_saved_rmb"] >= 0
-
-    def test_database_config_from_settings(self):
-        config = get_database_config()
-        assert "wal_mode" in config
-        assert "busy_timeout_ms" in config
-        assert isinstance(config["wal_mode"], bool)
-
 
 # ── Model Router Conservative Mode ───────────────────────────────────────────
 

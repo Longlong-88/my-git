@@ -28,7 +28,6 @@ from src.analysis.model_router import (
 from src.analysis.recommendations import (
     generate_recommendations,
     get_savings_potential,
-    get_top_recommendations,
 )
 from src.analysis.rule_engine import (
     evaluate_all_rules,
@@ -361,10 +360,6 @@ class TestRecommendations:
             order = {"high": 0, "medium": 1, "low": 2}
             for i in range(len(priorities) - 1):
                 assert order[priorities[i]] <= order[priorities[i + 1]]
-
-    def test_top_recommendations(self, populated_db):
-        top = get_top_recommendations(populated_db, n=3)
-        assert len(top) <= 3
 
     def test_get_savings_potential(self, populated_db):
         potential = get_savings_potential(populated_db)

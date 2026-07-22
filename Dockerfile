@@ -109,7 +109,9 @@ ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
 CMD ["uvicorn", "src.api:create_app", \
      "--host", "0.0.0.0", "--port", "8000", \
      "--factory", \
-     "--workers", "1", \
+     "--workers", "4", \
+     "--proxy-headers", \
+     "--forwarded-allow-ips", "*", \
      "--limit-concurrency", "100", \
      "--backlog", "2048", \
      "--timeout-keep-alive", "5"]

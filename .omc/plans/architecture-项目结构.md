@@ -1,6 +1,6 @@
 # AI Cost Control Expert — 项目结构快照
 
-> 生成日期：2026-06-05 | 后端 ~964 tests · 前端 TypeScript + React 19
+> 生成日期：2026-06-05 | 后端 ~1310 tests · 前端 TypeScript + React 19
 
 ```
 AI-Cost-Control-Expert/
@@ -159,7 +159,7 @@ AI-Cost-Control-Expert/
 │   ├── vite.config.ts
 │   └── tsconfig.json
 │
-├── tests/                          # 测试套件 — ~964 tests
+├── tests/                          # 测试套件 — ~1310 tests
 │   ├── unit/                       # 单元测试 (288)
 │   └── integration/                # 集成测试 (131)
 │
@@ -195,7 +195,7 @@ AI-Cost-Control-Expert/
 | 框架 | FastAPI + Streamlit | React 19 + Vite 6 |
 | 数据库 | SQLite WAL + SQLAlchemy 2.0 | — |
 | 验证 | Pydantic v2 | TypeScript |
-| 测试 | pytest ~964 tests | — |
+| 测试 | pytest ~1310 tests | — |
 | 质量 | Ruff + Mypy | ESLint |
 | 样式 | — | Tailwind CSS 4 + CSS Variables |
 | 组件 | — | shadcn/ui + Glass UI |
@@ -209,7 +209,7 @@ AI-Cost-Control-Expert/
 - **API 端点**: ~116 (22 路由模块)
 - **Pydantic Schema**: ~80 (17 文件)
 - **ORM 模型**: 21
-- **测试**: ~964 (unit + integration + contract)
+- **测试**: ~1310 (unit + integration + contract)
 - **前端页面**: 17
 - **Glass UI 组件**: 20+
 - **分析模块**: 10

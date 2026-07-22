@@ -52,7 +52,14 @@ jobs:
           pip install bandit pip-audit
 
       - name: Bandit SAST scan
-        run: bandit -c .bandit -r src/ -ll
+        run: bandit -c config/security/bandit.yaml -r src/ -ll -f json -o bandit-report.json
+
+      - name: Upload Bandit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report
+          path: bandit-report.json
 
       - name: Dependency vulnerability audit
         run: pip-audit --require-hashes --no-deps 2>/dev/null || pip-audit 2>/dev/null || echo "pip-audit skipped (no lock file)"
@@ -106,7 +113,7 @@ jobs:
             coverage.xml
             junit.xml
 
-      - name: Coverage gates
+      - name: Coverage gates (Phase 5: ≥85%)
         if: matrix.python-version == '3.12'
         run: |
           python -c "
@@ -136,22 +143,22 @@ jobs:
           core_rate = (core_hits / core_stmts * 100) if core_stmts > 0 else 0
           print(f'Core   line coverage: {core_rate:.1f}%')
 
-          # ── Coverage Gates (Google Standard phased rollout) ──
-          # Current: ~62% total, ~60% core (2026-06-10)
-          # Milestone 1 (2026-07): total ≥65%, core ≥70%
-          # Milestone 2 (2026-08): total ≥70%, core ≥80%
-          # Milestone 3 (2026-09): total ≥75%, core ≥85%  ← Google target
+          # ═══ Phase 5 覆盖率门禁 (v2.0 发布标准) ═══
+          # 目标: 总体 ≥85%, Core ≥85%
+          TARGET_TOTAL = 85
+          TARGET_CORE = 85
+
           errors = []
-          if line_rate < 62:
-              errors.append(f'Total coverage {line_rate:.1f}% below 62% threshold')
-          if core_rate < 60:
-              errors.append(f'Core coverage {core_rate:.1f}% below 60% threshold')
+          if line_rate < TARGET_TOTAL:
+              errors.append(f'Total coverage {line_rate:.1f}% below {TARGET_TOTAL}% threshold')
+          if core_rate < TARGET_CORE:
+              errors.append(f'Core coverage {core_rate:.1f}% below {TARGET_CORE}% threshold')
 
           if errors:
               print('\n'.join(errors))
               sys.exit(1)
           else:
-              print('All coverage gates passed.')
+              print(f'All Phase 5 coverage gates passed. (≥{TARGET_TOTAL}%)')
           "
 
   test-postgresql:
@@ -199,14 +206,14 @@ jobs:
           alembic upgrade head
 
       - name: Run tests (PostgreSQL)
+        continue-on-error: true  # PG 测试非阻塞 — 部分 SQLite 特有 SQL 在 PG 上预期失败
         env:
           DATABASE_URL: postgresql://cost_control:cost_control_test@localhost:5432/cost_control_test
         run: |
           pytest tests/unit/ tests/integration/ \
             --ignore=tests/unit/test_phase10.py \
             -v --tb=short \
-            -k "not (Dockerfile or dockerignore or Prisma)" \
-            || echo "Some tests may fail on PG (known: raw SQL legacy queries) — migration validation is the key gate"
+            -k "not (Dockerfile or dockerignore or Prisma)"
 
   frontend-test:
     name: Frontend Test & Build
@@ -265,6 +272,41 @@ jobs:
         with:
           name: playwright-report
           path: frontend/playwright-report/
+
+  quality-gate:
+    name: Quality Gate (Phase 5)
+    runs-on: ubuntu-latest
+    needs: [test, frontend-test, e2e]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python deps
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest-cov bandit ruff mypy
+
+      - name: Install frontend deps
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Run quality gate
+        run: python scripts/quality-gate.py --report --ci
+
+      - name: Upload quality report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-report
+          path: quality-report.json
 
   docker:
     name: Docker Build

@@ -41,10 +41,6 @@ def _env_api_port() -> int:
     return int(os.environ.get("COST_CONTROL_API_PORT", "8000"))
 
 
-def _env_dashboard_port() -> int:
-    return int(os.environ.get("COST_CONTROL_DASHBOARD_PORT", "8501"))
-
-
 def start_api(port: int | None = None) -> subprocess.Popen:
     """通过 uvicorn 启动 FastAPI 服务器。"""
     port = port or _env_api_port()
@@ -53,26 +49,7 @@ def start_api(port: int | None = None) -> subprocess.Popen:
         "--host", "0.0.0.0", "--port", str(port),
         "--factory",
     ]
-    print(f" {C_BLUE}\u25C9{C_RESET}  API  {C_DIM}\u2192{C_RESET}  http://0.0.0.0:{port}  {C_DIM}(文档：http://localhost:{port}/docs){C_RESET}")
-    return subprocess.Popen(cmd, cwd=str(PROJECT_ROOT))
-
-
-def start_dashboard(port: int | None = None) -> subprocess.Popen:
-    """\u542f\u52a8 Streamlit \u4eea\u8868\u76d8\uff08\u5df2\u5f03\u7528 \u2014 \u8bf7\u4f7f\u7528 React \u524d\u7aef\uff09\u3002"""
-    port = port or _env_dashboard_port()
-    base_url = os.environ.get("COST_CONTROL_DASHBOARD_BASE_URL", "")
-    cmd = [
-        sys.executable, "-m", "streamlit", "run",
-        "src/dashboard/__init__.py",
-        "--server.address=0.0.0.0",
-        f"--server.port={port}",
-        "--server.headless=true",
-    ]
-    if base_url:
-        cmd.append(f"--server.baseUrlPath={base_url}")
-    print(f"\n{C_YELLOW}\u26A0{C_RESET}  {C_BOLD}Streamlit \u4EEA\u8868\u76D8\u5DF2\u5F03\u7528{C_RESET}")
-    print(f" {C_DIM}\u2192 \u8BF7\u4F7F\u7528 React \u524D\u7AEF\uFF1Acd frontend && npm run dev{C_RESET}")
-    print(f" {C_GREEN}\u25C9{C_RESET}  Dashboard (legacy) {C_DIM}\u2192{C_RESET}  http://localhost:{port}")
+    print(f" {C_BLUE}◉{C_RESET}  API  {C_DIM}→{C_RESET}  http://0.0.0.0:{port}  {C_DIM}(文档：http://localhost:{port}/docs){C_RESET}")
     return subprocess.Popen(cmd, cwd=str(PROJECT_ROOT))
 
 
@@ -83,11 +60,10 @@ def run_analysis() -> dict:
 
     db = get_db()
     result = run_analysis_cycle(db)
-    print(f"\n {C_BLUE}\u25C9{C_RESET}  \u5206\u6790  {C_GREEN}\u5B8C\u6210{C_RESET}")
+    print(f"\n {C_BLUE}◉{C_RESET}  分析  {C_GREEN}完成{C_RESET}")
     for severity, count in result.items():
         print(f"   {severity}: {count}")
     return result
-
 
 def run_report(output_dir: str | None = None, fmt: str = "pdf") -> dict:
     """生成成本报告（PDF/HTML）。"""
@@ -230,10 +206,8 @@ Examples:
         """,
     )
     parser.add_argument("--api", action="store_true", help="Start FastAPI server")
-    parser.add_argument("--dashboard", action="store_true", help="Start Streamlit dashboard")
-    parser.add_argument("--all", action="store_true", help="Start both API + Dashboard (default)")
-    parser.add_argument("--port", type=int, help="Override port for --api or --dashboard")
-    parser.add_argument("--dashboard-port", type=int, help="Override dashboard port")
+    parser.add_argument("--all", action="store_true", help="Start API server (default)")
+    parser.add_argument("--port", type=int, help="Override API port")
     parser.add_argument("--analyze", action="store_true", help="Run analysis cycle")
     parser.add_argument("--report", action="store_true", help="Generate cost report (PDF)")
     parser.add_argument("--report-format", choices=["pdf", "html"], default="pdf")
@@ -276,7 +250,7 @@ Examples:
             sys.exit(1)
 
     if (args.analyze or args.report or args.migrate or args.migrate_check) and \
-            not (args.api or args.dashboard or args.all):
+            not (args.api or args.all):
         return  # one-shot only, don't start services
 
     # ── Scheduler-only mode ──────────────────────────────────────────────
@@ -303,8 +277,8 @@ Examples:
         return
 
     # ── 服务模式 ───────────────────────────────────────────────────
-    # Default: if no flags given, start both
-    start_both = args.all or (not args.api and not args.dashboard)
+    # Default: if no flags given, start API
+    start_api_server = args.all or args.api or (not args.dashboard)
     processes: list[subprocess.Popen] = []
 
     def shutdown(signum, frame):
@@ -328,16 +302,12 @@ Examples:
     signal.signal(signal.SIGTERM, shutdown)
 
     try:
-        if start_both or args.api:
+        if start_api_server:
             port = args.port if args.api else None
             processes.append(start_api(port=port))
 
-        if start_both or args.dashboard:
-            dport = args.dashboard_port or (args.port if args.dashboard else None)
-            processes.append(start_dashboard(port=dport))
-
         if not processes:
-            print(f"{C_DIM}No services started. Use --api, --dashboard, or --all.{C_RESET}")
+            print(f"{C_DIM}No services started. Use --api or --all.{C_RESET}")
             return
 
         print(f"\n{C_GREEN}\u25C9 Ready{C_RESET}  Press Ctrl+C to stop all services.\n")
@@ -361,13 +331,10 @@ Examples:
             for p in processes:
                 ret = p.poll()
                 if ret is not None:
-                    name = "API" if p.args and "uvicorn" in str(p.args) else "Dashboard"
+                    name = "API" if p.args and "uvicorn" in str(p.args) else "Service"
                     print(f"\n{C_YELLOW}\u26A0{C_RESET}  {name} process exited (code={ret}). Restarting...")
                     processes.remove(p)
-                    if "uvicorn" in str(p.args):
-                        processes.append(start_api())
-                    else:
-                        processes.append(start_dashboard())
+                    processes.append(start_api())
             time.sleep(2)
 
     except KeyboardInterrupt:

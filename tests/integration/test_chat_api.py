@@ -93,8 +93,12 @@ def client():
         reset_db()
         app = create_app()
         with TestClient(app) as c:
+            from src.core.rate_limiter import get_rate_limiter
+            get_rate_limiter().clear()
             yield c
     finally:
+        from src.core.rate_limiter import get_rate_limiter
+        get_rate_limiter().clear()
         reset_db()
         if old:
             os.environ["COST_CONTROL_DB_PATH"] = old

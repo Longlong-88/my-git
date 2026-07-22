@@ -17,7 +17,7 @@ models:
     discount:
       active: true
       rate: 0.25
-      expires: "2026-06-30"
+      expires: "2026-12-31"
 
   deepseek-v4-flash:
     provider: deepseek_api
@@ -28,7 +28,7 @@ models:
     discount:
       active: true
       rate: 0.25
-      expires: "2026-06-30"
+      expires: "2026-12-31"
 
   deepseek-v3:
     provider: deepseek_api

@@ -1,5 +1,7 @@
 # ============================================================================
-# AI Cost Control Expert — Prometheus 配置 (生产环境)
+# AI Cost Control Expert — Prometheus 配置 (生产环境 v2.0)
+# ============================================================================
+# 采集目标: Backend API · Node Exporter · Redis Exporter · PG Exporter · Nginx
 # ============================================================================
 global:
   scrape_interval: 15s
@@ -9,6 +11,10 @@ global:
     app: cost-control
     env: production
 
+# ── 告警规则文件 ──────────────────────────────────────────────────────────
+rule_files:
+  - "/etc/prometheus/rules/*.yml"
+
 scrape_configs:
   # ── Prometheus 自身 ──────────────────────────────────────────────────────
   - job_name: prometheus
@@ -16,7 +22,7 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
-  # ── Backend API 指标 (独立 metrics 端口 :9090) ──────────────────────────
+  # ── Backend API 指标 (独立 metrics 端口) ─────────────────────────────────
   - job_name: cost-control-backend
     metrics_path: /metrics
     scrape_interval: 15s
@@ -30,9 +36,54 @@ scrape_configs:
         regex: "http_requests_total|http_request_duration_seconds|cost_control_.*"
         action: keep
 
-  # ── Nginx 指标 (如使用 nginx-prometheus-exporter) ───────────────────────
-  # - job_name: nginx
+  # ── Node Exporter — 宿主机系统指标 ───────────────────────────────────────
+  - job_name: node-exporter
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["host.docker.internal:9100"]
+        labels:
+          service: system
+          component: host
+    metric_relabel_configs:
+      # 保留核心系统指标，丢弃高基数标签
+      - source_labels: [__name__]
+        regex: >
+          node_cpu_seconds_total|node_memory_MemTotal_bytes|
+          node_memory_MemAvailable_bytes|node_memory_MemFree_bytes|
+          node_disk_io_time_seconds_total|node_disk_read_bytes_total|
+          node_disk_written_bytes_total|node_filesystem_size_bytes|
+          node_filesystem_avail_bytes|node_filesystem_files_free|
+          node_network_receive_bytes_total|node_network_transmit_bytes_total|
+          node_load1|node_load5|node_load15|node_uptime_seconds|
+          node_context_switches_total|node_forks_total
+        action: keep
+
+  # ── Redis Exporter — Redis 运行时指标 ────────────────────────────────────
+  - job_name: redis-exporter
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+        labels:
+          service: redis
+          component: cache
+
+  # ── PostgreSQL Exporter (仅当 PG 数据库启用时，需 --profile postgres) ──
+  # 注意：若未启用 PG profile，此抓取目标将不可达，Prometheus 会记录错误但
+  # 不影响其他目标。部署时按需取消注释或使用 file_sd 动态发现。
+  # - job_name: postgres-exporter
+  #   scrape_interval: 30s
+  #   static_configs:
+  #     - targets: ["postgres-exporter:9187"]
+  #       labels:
+  #         service: postgres
+  #         component: database
+
+  # ── Nginx Exporter (如启用) ──────────────────────────────────────────────
+  # - job_name: nginx-exporter
   #   metrics_path: /metrics
   #   scrape_interval: 30s
   #   static_configs:
   #     - targets: ["nginx-exporter:9113"]
+  #       labels:
+  #         service: nginx
+  #         component: proxy

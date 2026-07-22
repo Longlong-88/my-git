@@ -20,7 +20,7 @@ import argparse
 import logging
 import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -54,7 +54,7 @@ def run_retention(
     dry_run: bool = True,
 ) -> dict:
     """Execute data retention cleanup."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cutoff_sessions = (now - timedelta(days=retain_sessions)).isoformat()
     cutoff_audit = (now - timedelta(days=retain_audit)).isoformat()
     cutoff_alerts = (now - timedelta(days=retain_alerts)).isoformat()

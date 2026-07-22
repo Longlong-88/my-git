@@ -80,7 +80,11 @@ def client():
     from src.api import create_app
     app = create_app()
     with TestClient(app) as tc:
+        from src.core.rate_limiter import get_rate_limiter
+        get_rate_limiter().clear()
         yield tc
+    from src.core.rate_limiter import get_rate_limiter
+    get_rate_limiter().clear()
     reset_db()
     if _prev_db_path is not None:
         os.environ["COST_CONTROL_DB_PATH"] = _prev_db_path
@@ -225,14 +229,6 @@ class TestPeriodComparison:
     def test_dod_basic(self, populated_db):
         from src.analysis.period_comparison import compare_day_over_day
         result = compare_day_over_day(populated_db)
-        assert isinstance(result, list)
-
-    def test_custom_periods(self, populated_db):
-        from src.analysis.period_comparison import compare_custom_periods
-        result = compare_custom_periods(
-            populated_db, "2026-05-28", "2026-06-01",
-            "2026-05-21", "2026-05-27", group_by="model",
-        )
         assert isinstance(result, list)
 
     def test_comparison_has_required_fields(self, populated_db):

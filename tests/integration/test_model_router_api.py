@@ -127,9 +127,3 @@ class TestModelRouterLog:
         resp = client.get("/api/v1/model-router/log?limit=10", headers=auth_headers)
         assert resp.status_code == 200
         assert isinstance(resp.json(), list)
-
-
-class TestBackwardCompat:
-    def test_analysis_routing_stats_still_works(self, client: TestClient, auth_headers):
-        resp = client.get("/api/v1/analysis/routing-stats", headers=auth_headers)
-        assert resp.status_code == 200

@@ -148,14 +148,12 @@ class TestSafeJoinPath:
             assert "reports" in str(result)
 
     def test_traversal_segment_blocked(self):
-        with tempfile.TemporaryDirectory() as td:
-            with pytest.raises(ValueError, match="路径遍历"):
-                safe_join_path(td, "../etc/passwd")
+        with tempfile.TemporaryDirectory() as td, pytest.raises(ValueError, match="路径遍历"):
+            safe_join_path(td, "../etc/passwd")
 
     def test_final_escape_blocked(self):
-        with tempfile.TemporaryDirectory() as td:
-            with pytest.raises(ValueError, match="路径遍历"):
-                safe_join_path(td, "..", "..", "etc")
+        with tempfile.TemporaryDirectory() as td, pytest.raises(ValueError, match="路径遍历"):
+            safe_join_path(td, "..", "..", "etc")
 
     def test_windows_style_separators(self):
         with tempfile.TemporaryDirectory() as td:

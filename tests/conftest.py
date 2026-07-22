@@ -19,6 +19,25 @@ _AUTH_KEYS_DIR = os.path.join(tempfile.gettempdir(), "test_shared_keys")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# 自动清理 fixtures（防御性：确保每个测试都在干净状态下运行）
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+@pytest.fixture(autouse=True)
+def _auto_clear_rate_limiter():
+    """每个测试前后自动清空 rate limiter，防止测试间状态泄漏。
+
+    这是一个防御性 fixture——即使测试模块覆盖了 client() 但忘记调用
+    get_rate_limiter().clear()，此 fixture 也会确保桶被重置。
+    """
+    from src.core.rate_limiter import get_rate_limiter
+
+    get_rate_limiter().clear()
+    yield
+    get_rate_limiter().clear()
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # 数据库 fixtures
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -55,6 +74,9 @@ def client():
     db_path = tmp.name
     tmp.close()
 
+    # 测试环境统一使用 dev 模式，确保 cookie 等安全机制在 HTTP 下可用
+    _prev_env = os.environ.get("COST_CONTROL_ENV")
+    os.environ["COST_CONTROL_ENV"] = "dev"
     _prev_db_path = os.environ.get("COST_CONTROL_DB_PATH")
     os.environ["COST_CONTROL_DB_PATH"] = db_path
     os.environ["COST_CONTROL_AUTH_KEY_DIR"] = _AUTH_KEYS_DIR
@@ -81,6 +103,8 @@ def client():
     get_rate_limiter().clear()
     from src.core.cache import reset_cache_manager
     reset_cache_manager()
+    from src.core.settings_service import reset_settings_service
+    reset_settings_service()
     from src.data.engine import reset_engine
     reset_db()
     with contextlib.suppress(Exception):
@@ -89,6 +113,11 @@ def client():
         os.environ["COST_CONTROL_DB_PATH"] = _prev_db_path
     else:
         os.environ.pop("COST_CONTROL_DB_PATH", None)
+        # 恢复 COST_CONTROL_ENV
+        if _prev_env is None:
+            os.environ.pop("COST_CONTROL_ENV", None)
+        else:
+            os.environ["COST_CONTROL_ENV"] = _prev_env
     with contextlib.suppress(OSError):
         Path(db_path).unlink(missing_ok=True)
 

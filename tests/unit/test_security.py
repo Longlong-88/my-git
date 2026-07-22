@@ -14,56 +14,57 @@ from src.core.security import (
     BlacklistChecker,
     JWTHandler,
     KeyManager,
-    PasswordManager,
     RefreshTokenStore,
+    hash_password,
+    verify_password,
 )
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# PasswordManager
+# hash_password / verify_password
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-class TestPasswordManager:
+class TestPasswordFunctions:
     """密码哈希与验证测试。"""
 
     def test_hash_and_verify_success(self) -> None:
         """正常流程: 哈希后可以验证成功。"""
-        hashed = PasswordManager.hash_password("MySecure123")
-        assert PasswordManager.verify_password("MySecure123", hashed)
+        hashed = hash_password("MySecure123")
+        assert verify_password("MySecure123", hashed)
 
     def test_verify_wrong_password_fails(self) -> None:
         """错误密码验证失败。"""
-        hashed = PasswordManager.hash_password("MySecure123")
-        assert not PasswordManager.verify_password("WrongPass1", hashed)
+        hashed = hash_password("MySecure123")
+        assert not verify_password("WrongPass1", hashed)
 
     def test_hash_is_unique_per_call(self) -> None:
         """每次哈希产生不同的 salt, 结果不同。"""
-        h1 = PasswordManager.hash_password("MySecure123")
-        h2 = PasswordManager.hash_password("MySecure123")
+        h1 = hash_password("MySecure123")
+        h2 = hash_password("MySecure123")
         assert h1 != h2
 
     def test_hash_starts_with_bcrypt_prefix(self) -> None:
         """哈希结果以 $2b$ 开头 (bcrypt 标识)。"""
-        hashed = PasswordManager.hash_password("MySecure123")
+        hashed = hash_password("MySecure123")
         assert hashed.startswith("$2b$")
 
     def test_hash_accepts_custom_rounds(self) -> None:
         """支持自定义 bcrypt rounds。"""
         # rounds=4 会非常快 (测试用)
-        hashed = PasswordManager.hash_password("MySecure123", rounds=4)
-        assert PasswordManager.verify_password("MySecure123", hashed)
+        hashed = hash_password("MySecure123", rounds=4)
+        assert verify_password("MySecure123", hashed)
 
     def test_empty_password_handled(self) -> None:
         """空密码也能正常运行 (由上层验证负责拒绝)。"""
-        hashed = PasswordManager.hash_password("")
-        assert PasswordManager.verify_password("", hashed)
+        hashed = hash_password("")
+        assert verify_password("", hashed)
 
     def test_long_password_truncated(self) -> None:
         """超过 72 字节的密码自动截断处理。"""
         long_pw = "a" * 100
-        hashed = PasswordManager.hash_password(long_pw)
+        hashed = hash_password(long_pw)
         # 验证时同样截断, 因此应匹配
-        assert PasswordManager.verify_password(long_pw, hashed)
+        assert verify_password(long_pw, hashed)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

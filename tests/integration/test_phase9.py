@@ -22,7 +22,11 @@ def client():
     from src.api import create_app
     app = create_app()
     with TestClient(app) as tc:
+        from src.core.rate_limiter import get_rate_limiter
+        get_rate_limiter().clear()
         yield tc
+    from src.core.rate_limiter import get_rate_limiter
+    get_rate_limiter().clear()
     reset_db()
     if _prev_db_path is not None:
         os.environ["COST_CONTROL_DB_PATH"] = _prev_db_path

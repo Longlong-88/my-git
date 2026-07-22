@@ -4,7 +4,6 @@ Reads database URL from environment (DATABASE_URL or COST_CONTROL_DB_PATH)
 and uses SQLAlchemy model metadata for autogenerate support.
 """
 
-import os
 import sys
 from logging.config import fileConfig
 from pathlib import Path

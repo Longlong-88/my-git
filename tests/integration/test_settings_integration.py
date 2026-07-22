@@ -39,7 +39,11 @@ def client():
     from src.api import create_app
     app = create_app()
     with TestClient(app) as tc:
+        from src.core.rate_limiter import get_rate_limiter
+        get_rate_limiter().clear()
         yield tc
+    from src.core.rate_limiter import get_rate_limiter
+    get_rate_limiter().clear()
 
     reset_db()
     if _prev_db_path is not None:
@@ -71,6 +75,33 @@ def auth_headers(client):
     resp = client.post("/api/v1/auth/login", json={
         "email": f"settings_{s}@test.com",
         "password": "TestShared123!",
+    })
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def admin_auth_headers(client):
+    """注册用户并通过数据库提升为超级用户，返回 admin Bearer token header。"""
+    from src.data.engine import get_session
+    from src.data.models.user import UserModel
+
+    s = uuid.uuid4().hex[:8]
+    client.post("/api/v1/auth/register", json={
+        "email": f"admin_{s}@test.com",
+        "password": "AdminPass123!",
+        "password_confirm": "AdminPass123!",
+        "username": f"adminuser_{s}",
+    })
+    session = get_session()
+    user = session.query(UserModel).filter(UserModel.email == f"admin_{s}@test.com").first()
+    user.is_superuser = True
+    session.commit()
+    session.close()
+
+    resp = client.post("/api/v1/auth/login", json={
+        "email": f"admin_{s}@test.com",
+        "password": "AdminPass123!",
     })
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -139,15 +170,15 @@ class TestSettingsHistoryEndpoint:
 
 class TestSettingsRollbackEndpoint:
 
-    def test_rollback_without_confirm_returns_400(self, client):
-        resp = client.post("/api/v1/settings/rollback/1", json={"confirm": False})
-        assert resp.status_code == 400
+    def test_rollback_without_confirm_returns_success_false(self, client, admin_auth_headers):
+        resp = client.post("/api/v1/settings/rollback/1", json={"confirm": False}, headers=admin_auth_headers)
+        assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is False
         assert "confirm" in data["message"].lower()
 
-    def test_rollback_nonexistent_version(self, client):
-        resp = client.post("/api/v1/settings/rollback/99999", json={"confirm": True})
+    def test_rollback_nonexistent_version(self, client, admin_auth_headers):
+        resp = client.post("/api/v1/settings/rollback/99999", json={"confirm": True}, headers=admin_auth_headers)
         assert resp.status_code == 200
         data = resp.json()
         assert data["success"] is False

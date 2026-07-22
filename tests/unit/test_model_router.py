@@ -63,7 +63,8 @@ class TestSchemaValidation:
         assert req.tool_count == 5
 
     def test_score_request_empty_prompt_fails(self):
-        with pytest.raises(Exception):
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
             ComplexityScoreRequest(prompt_text="", tool_count=0)
 
     def test_route_request_valid(self):

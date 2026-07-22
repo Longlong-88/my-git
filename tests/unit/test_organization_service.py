@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from sqlalchemy.orm import Session
 
+from src.api.exceptions import ConflictError, PermissionDeniedError, ResourceNotFoundError
 from src.data.models.invitation import InvitationModel
 from src.data.models.organization import OrganizationModel
 from src.data.models.organization_member import OrganizationMemberModel
@@ -97,7 +98,7 @@ class TestCreateOrganization:
         user = _make_user()
         mock_session.query.return_value.filter.return_value.first.return_value = _make_org()
 
-        from src.api.exceptions import ConflictError
+
         with pytest.raises(ConflictError, match="已被使用"):
             svc.create_organization(mock_session, user, "Org", "existing-slug")
 
@@ -108,7 +109,7 @@ class TestGetOrganization:
     def test_org_not_found_raises(self, svc: OrganizationService, mock_session: MagicMock) -> None:
         mock_session.query.return_value.filter.return_value.first.return_value = None
         user = _make_user()
-        from src.api.exceptions import ResourceNotFoundError
+
         with pytest.raises(ResourceNotFoundError, match="不存在"):
             svc.get_organization(mock_session, user, 999)
 
@@ -123,7 +124,6 @@ class TestGetOrganization:
         user = _make_user()
         _setup_query_first(mock_session, _make_org(), None)  # org ok, membership None
 
-        from src.api.exceptions import PermissionDeniedError
         with pytest.raises(PermissionDeniedError, match="无权访问"):
             svc.get_organization(mock_session, user, 1)
 
@@ -157,30 +157,31 @@ class TestMemberManagement:
                 _make_user(user_id=2), _make_member_mock(),
             ]
 
-            from src.api.exceptions import ConflictError
+
             with pytest.raises(ConflictError, match="已是组织成员"):
                 svc.add_member(mock_session, user, 1, 2, "viewer")
 
     def test_non_admin_cannot_add_member(self, svc: OrganizationService, mock_session: MagicMock) -> None:
         user = _make_user()
-        with patch.object(svc, "get_user_org_role", return_value="viewer"):
-            with patch.object(svc, "get_organization", return_value=_make_org()):
-                from src.api.exceptions import PermissionDeniedError
-                with pytest.raises(PermissionDeniedError, match="manager 或以上"):
-                    svc.add_member(mock_session, user, 1, 2, "viewer")
+        with (
+            patch.object(svc, "get_user_org_role", return_value="viewer"),
+            patch.object(svc, "get_organization", return_value=_make_org()),
+            pytest.raises(PermissionDeniedError, match="manager 或以上"),
+        ):
+            svc.add_member(mock_session, user, 1, 2, "viewer")
 
     def test_cannot_self_demote_admin(self, svc: OrganizationService, mock_session: MagicMock) -> None:
         user = _make_user(user_id=1)
         target = _make_member_mock(role="admin", user_id=1)
         target.id = 10
 
-        with patch.object(svc, "get_user_org_role", return_value="admin"):
-            with patch.object(svc, "get_organization", return_value=_make_org()):
-                mock_session.query.return_value.filter.return_value.first.return_value = target
-
-                from src.api.exceptions import PermissionDeniedError
-                with pytest.raises(PermissionDeniedError, match="不允许将自己的角色降级"):
-                    svc.update_member_role(mock_session, user, 1, 10, "viewer")
+        with (
+            patch.object(svc, "get_user_org_role", return_value="admin"),
+            patch.object(svc, "get_organization", return_value=_make_org()),
+        ):
+            mock_session.query.return_value.filter.return_value.first.return_value = target
+            with pytest.raises(PermissionDeniedError, match="不允许将自己的角色降级"):
+                svc.update_member_role(mock_session, user, 1, 10, "viewer")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -208,7 +209,7 @@ class TestSwitchOrganization:
         user = _make_user()
         mock_session.query.return_value.filter.return_value.first.return_value = None
 
-        from src.api.exceptions import ResourceNotFoundError
+
         with pytest.raises(ResourceNotFoundError):
             svc.switch_organization(mock_session, user, 999)
 
@@ -230,14 +231,16 @@ class TestInvitations:
 
     def test_create_invitation_success(self, svc: OrganizationService, mock_session: MagicMock) -> None:
         user = _make_user()
-        with patch.object(svc, "get_user_org_role", return_value="admin"):
-            with patch.object(svc, "get_organization", return_value=_make_org()):
-                _setup_query_first(mock_session, None, None)  # no pending inv, no existing user
+        with (
+            patch.object(svc, "get_user_org_role", return_value="admin"),
+            patch.object(svc, "get_organization", return_value=_make_org()),
+        ):
+            _setup_query_first(mock_session, None, None)  # no pending inv, no existing user
 
-                inv = svc.create_invitation(mock_session, user, 1, "invite@example.com", "viewer")
-                assert inv.token is not None
-                assert len(inv.token) >= 64
-                assert inv.status == "pending"
+            inv = svc.create_invitation(mock_session, user, 1, "invite@example.com", "viewer")
+            assert inv.token is not None
+            assert len(inv.token) >= 64
+            assert inv.status == "pending"
 
     def test_accept_invitation_success(self, svc: OrganizationService, mock_session: MagicMock) -> None:
         user = _make_user(email="invite@example.com")
@@ -280,11 +283,12 @@ class TestProjects:
 
     def test_viewer_cannot_create_project(self, svc: OrganizationService, mock_session: MagicMock) -> None:
         user = _make_user()
-        with patch.object(svc, "get_user_org_role", return_value="viewer"):
-            with patch.object(svc, "get_organization", return_value=_make_org()):
-                from src.api.exceptions import PermissionDeniedError
-                with pytest.raises(PermissionDeniedError, match="manager 或以上"):
-                    svc.create_project(mock_session, user, 1, "Proj", "proj")
+        with (
+            patch.object(svc, "get_user_org_role", return_value="viewer"),
+            patch.object(svc, "get_organization", return_value=_make_org()),
+            pytest.raises(PermissionDeniedError, match="manager 或以上"),
+        ):
+            svc.create_project(mock_session, user, 1, "Proj", "proj")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
