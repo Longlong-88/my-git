@@ -43,6 +43,8 @@ function getToken(): string | null {
 
 function setTokens(_access?: string, _refresh?: string) {
   // Token 由服务端 Set-Cookie 响应头设置，无需客户端存储
+  void _access;
+  void _refresh;
 }
 
 function clearTokens() {
