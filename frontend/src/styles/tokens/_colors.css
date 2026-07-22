@@ -1,0 +1,102 @@
+/* tokens/_colors.css — 深色主题完整色板 v2.0 */
+/* 精确 hex 值，严格按照 ai-cost-control-redesign-plan.md 色彩系统 */
+
+:root {
+  /* ── 背景层级 ── */
+  --bg-base:        #1C1C1E;
+  --bg-surface:     #2C2C2E;
+  --bg-surface-2:   #3A3A3C;
+  --bg-elevated:    #48484A;
+
+  /* ── 文字 ── */
+  --text-primary:    #FFFFFF;
+  --text-secondary:  #EBEBF5;
+  --text-tertiary:   #8E8E93;
+  --text-quaternary: #545458;
+
+  /* ── 边框与分隔 ── */
+  --border-subtle: rgba(255,255,255,0.08);
+  --border-strong: rgba(255,255,255,0.15);
+  --divider:       rgba(255,255,255,0.06);
+
+  /* ── 语义色 ── */
+  --accent-blue:    #0A84FF;
+  --accent-green:   #30D158;
+  --accent-red:     #FF453A;
+  --accent-orange:  #FF9F0A;
+  --accent-purple:  #BF5AF2;
+  --accent-cyan:    #64D2FF;
+  --accent-pink:    #FF375F;
+
+  /* ── 语义色别名（兼容现有代码引用）── */
+  --brand-accent:        var(--accent-blue);
+  --brand-accent-light:  #409CFF;
+  --brand-accent-ring:   rgba(10, 132, 255, 0.25);
+  --color-success:       var(--accent-green);
+  --color-warning:       var(--accent-orange);
+  --color-danger:        var(--accent-red);
+  --color-info:          var(--accent-blue);
+  --color-purple:        var(--accent-purple);
+
+  /* ── 语义色背景（Badge/Tag 专用）── */
+  --color-success-bg:  rgba(48, 209, 88, 0.12);
+  --color-success-text: var(--accent-green);
+  --color-warning-bg:  rgba(255, 159, 10, 0.12);
+  --color-warning-text: var(--accent-orange);
+  --color-danger-bg:   rgba(255, 69, 58, 0.12);
+  --color-danger-text:  var(--accent-red);
+  --color-info-bg:     rgba(10, 132, 255, 0.10);
+  --color-info-text:   var(--accent-blue);
+  --color-purple-bg:   rgba(191, 90, 242, 0.10);
+
+  /* ── 品牌色梯级 ── */
+  --brand-50:  rgba(10, 132, 255, 0.12);
+  --brand-100: rgba(10, 132, 255, 0.20);
+
+  /* ── 兼容别名 ── */
+  --separator:       var(--divider);
+  --separator-strong: var(--border-subtle);
+  --border-color:    var(--border-subtle);
+  --page-bg:         var(--bg-base);
+
+  /* ── 图表色板（深色主题）── */
+  --chart-1:  #0A84FF;
+  --chart-2:  #5AC8FA;
+  --chart-3:  #BF5AF2;
+  --chart-4:  #FF9F0A;
+  --chart-5:  #30D158;
+  --chart-6:  #FF453A;
+  --chart-7:  #FF375F;
+  --chart-8:  #64D2FF;
+
+  /* shadcn/ui 兼容映射 */
+  --background:           var(--bg-base);
+  --foreground:           var(--text-primary);
+  --card:                 var(--bg-surface);
+  --card-foreground:      var(--text-primary);
+  --popover:              var(--bg-surface-2);
+  --popover-foreground:   var(--text-primary);
+  --primary:              var(--accent-blue);
+  --primary-foreground:   #FFFFFF;
+  --secondary:            var(--bg-surface-2);
+  --secondary-foreground: var(--text-secondary);
+  --muted:                var(--bg-surface);
+  --muted-foreground:     var(--text-tertiary);
+  --accent:               rgba(10, 132, 255, 0.12);
+  --accent-foreground:    var(--accent-blue);
+  --destructive:          var(--accent-red);
+  --destructive-foreground: #FFFFFF;
+  --border:               var(--border-subtle);
+  --input:                var(--bg-surface-2);
+  --ring:                 rgba(10, 132, 255, 0.25);
+
+  /* 侧边栏 */
+  --sidebar:                    var(--bg-base);
+  --sidebar-foreground:         var(--text-secondary);
+  --sidebar-primary:            var(--accent-blue);
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent:             var(--bg-surface);
+  --sidebar-accent-foreground:  var(--text-primary);
+  --sidebar-border:             var(--border-subtle);
+  --sidebar-ring:               rgba(10, 132, 255, 0.25);
+}

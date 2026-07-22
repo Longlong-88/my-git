@@ -1,0 +1,12 @@
+/* base/_selection.css — 文本选中样式 */
+
+::selection {
+  background: var(--brand-accent);
+  color: white;
+}
+
+/* 暗色模式下略微调整选中背景亮度 */
+.dark ::selection {
+  background: var(--brand-accent-light);
+  color: black;
+}

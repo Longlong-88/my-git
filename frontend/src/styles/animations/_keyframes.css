@@ -1,0 +1,598 @@
+/* animations/_keyframes.css — 动效关键帧注册表 (25+ 动效) */
+
+/* ═══════════════════════════════════════════
+   1. 淡入淡出
+   ═══════════════════════════════════════════ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ═══════════════════════════════════════════
+   2. 页面过渡 (原 index.css page-in)
+   ═══════════════════════════════════════════ */
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes page-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-6px); }
+}
+
+/* ═══════════════════════════════════════════
+   3. Toast 弹入 (原 index.css toast-in)
+   ═══════════════════════════════════════════ */
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, -8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(16px, -8px, 0) scale(0.96);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   4. 骨架屏闪烁 (原 index.css shimmer)
+   ═══════════════════════════════════════════ */
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ═══════════════════════════════════════════
+   5. 缩放动效
+   ═══════════════════════════════════════════ */
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes scale-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.95); }
+}
+
+@keyframes scale-pulse {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+/* ═══════════════════════════════════════════
+   6. 滑入滑出
+   ═══════════════════════════════════════════ */
+
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slide-in-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-in-down {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════
+   7. 弹出框 (Popover/Dropdown)
+   ═══════════════════════════════════════════ */
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   8. 模态框
+   ═══════════════════════════════════════════ */
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ═══════════════════════════════════════════
+   9. 旋转
+   ═══════════════════════════════════════════ */
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ═══════════════════════════════════════════
+   10. 弹跳
+   ═══════════════════════════════════════════ */
+
+@keyframes bounce-in {
+  0%   { opacity: 0; transform: scale(0.3); }
+  50%  { opacity: 1; transform: scale(1.05); }
+  70%  { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+
+@keyframes bounce-x {
+  0%, 100% { transform: translateX(0); animation-timing-function: cubic-bezier(0.8, 0, 1, 1); }
+  50% { transform: translateX(25%); animation-timing-function: cubic-bezier(0, 0, 0.2, 1); }
+}
+
+@keyframes bounce-y {
+  0%, 100% { transform: translateY(0); animation-timing-function: cubic-bezier(0.8, 0, 1, 1); }
+  50% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0, 0, 0.2, 1); }
+}
+
+/* ═══════════════════════════════════════════
+   11. 摇晃
+   ═══════════════════════════════════════════ */
+
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+
+/* 通用抖动（表单校验错误，4px 偏移） */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+/* ═══════════════════════════════════════════
+   12. 脉冲
+   ═══════════════════════════════════════════ */
+
+@keyframes pulse-glow {
+  0%   { box-shadow: 0 0 0 0 rgba(0, 113, 227, 0.4); }
+  70%  { box-shadow: 0 0 0 10px rgba(0, 113, 227, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 113, 227, 0); }
+}
+
+@keyframes pulse-ring {
+  0%   { opacity: 1; transform: scale(0.8); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+/* ═══════════════════════════════════════════
+   13. 骨架脉冲
+   ═══════════════════════════════════════════ */
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ═══════════════════════════════════════════
+   14. 进度条
+   ═══════════════════════════════════════════ */
+
+@keyframes progress-indeterminate {
+  0%   { transform: translateX(-100%); }
+  50%  { transform: translateX(0%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ═══════════════════════════════════════════
+   15. 数字滚动 (计数器用)
+   ═══════════════════════════════════════════ */
+
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════
+   16. 打字光标闪烁
+   ═══════════════════════════════════════════ */
+
+@keyframes blink-cursor {
+  0%, 50%  { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+/* ═══════════════════════════════════════════
+   17. 列表交错进入
+   ═══════════════════════════════════════════ */
+
+@keyframes list-item-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 列表交错入场（垂直方向） */
+@keyframes list-item-in-y {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   18. 图表条形进入
+   ═══════════════════════════════════════════ */
+
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* 水平条增长（水平进度条 / 骨架屏条） */
+@keyframes bar-grow-x {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+/* ═══════════════════════════════════════════
+   19. 雷达旋转 (装饰用)
+   ═══════════════════════════════════════════ */
+
+@keyframes radar-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ═══════════════════════════════════════════
+   21. 浮动 (装饰元素用)
+   ═══════════════════════════════════════════ */
+
+@keyframes float {
+  0%   { transform: translateY(0px); }
+  50%  { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
+}
+
+@keyframes float-slow {
+  0%   { transform: translateY(0px) rotate(0deg); }
+  33%  { transform: translateY(-15px) rotate(1deg); }
+  66%  { transform: translateY(8px) rotate(-1deg); }
+  100% { transform: translateY(0px) rotate(0deg); }
+}
+
+/* ═══════════════════════════════════════════
+   22. 呼吸效果
+   ═══════════════════════════════════════════ */
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
+}
+
+/* 微弱呼吸（仅透明度，空状态图表条用） */
+@keyframes breathe-subtle {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ═══════════════════════════════════════════
+   23. 通知铃铛
+   ═══════════════════════════════════════════ */
+
+@keyframes bell-ring {
+  0%   { transform: rotate(0deg); }
+  15%  { transform: rotate(15deg); }
+  30%  { transform: rotate(-13deg); }
+  45%  { transform: rotate(10deg); }
+  60%  { transform: rotate(-7deg); }
+  75%  { transform: rotate(4deg); }
+  85%  { transform: rotate(-2deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* ═══════════════════════════════════════════
+   24. 新消息指示点
+   ═══════════════════════════════════════════ */
+
+@keyframes dot-blink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.8); }
+}
+
+/* 状态指示点脉冲（手册 1.4 — StatusBadge running 状态） */
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ═══════════════════════════════════════════
+   25. 数据流动光效
+   ═══════════════════════════════════════════ */
+
+@keyframes data-flow {
+  0%   { background-position: 0% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ═══════════════════════════════════════════
+   26. 卡片悬浮 (hover 时轻微抬起)
+   ═══════════════════════════════════════════ */
+
+@keyframes card-lift {
+  from {
+    transform: translateY(0);
+    box-shadow: var(--shadow-near);
+  }
+  to {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-mid);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   27. 成功勾选动画
+   ═══════════════════════════════════════════ */
+
+@keyframes checkmark-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   28. 数字弹性跳变（弹簧物理模拟）
+   ═══════════════════════════════════════════ */
+
+@keyframes number-spring {
+  0%   { transform: scale(1); }
+  20%  { transform: scale(1.06); }
+  40%  { transform: scale(0.97); }
+  60%  { transform: scale(1.02); }
+  80%  { transform: scale(0.99); }
+  100% { transform: scale(1); }
+}
+
+/* ═══════════════════════════════════════════
+   30. 弹性放大（hover 反馈）
+   ═══════════════════════════════════════════ */
+
+@keyframes scale-bounce {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.04); }
+  70%  { transform: scale(0.98); }
+  100% { transform: scale(1.01); }
+}
+
+/* ═══════════════════════════════════════════
+   31. 页面进入（液态玻璃版）
+   ═══════════════════════════════════════════ */
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   32. 页面退出（液态玻璃版）
+   ═══════════════════════════════════════════ */
+
+@keyframes page-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   33. 柔和脉冲（实时指示器）
+   ═══════════════════════════════════════════ */
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.6; transform: scale(0.9); }
+}
+
+/* ═══════════════════════════════════════════
+   34. 骨架屏光泽流动
+   ═══════════════════════════════════════════ */
+
+@keyframes skeleton-shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ═══════════════════════════════════════════
+   35. 卡片悬浮微动（视差感）
+   ═══════════════════════════════════════════ */
+
+@keyframes card-float {
+  0%, 100% { transform: translateY(0) translateZ(0); }
+  50%      { transform: translateY(-3px) translateZ(0); }
+}
+
+/* ═══════════════════════════════════════════
+   36. 发光呼吸（告警/重要指示）
+   ═══════════════════════════════════════════ */
+
+@keyframes glow-breathe {
+  0%, 100% { box-shadow: 0 0 4px rgba(255, 59, 48, 0.3); }
+  50%      { box-shadow: 0 0 12px rgba(255, 59, 48, 0.5); }
+}
+
+/* ═══════════════════════════════════════════
+   37. 进度条流动
+   ═══════════════════════════════════════════ */
+
+@keyframes progress-flow {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ═══════════════════════════════════════════
+   38. 柔和旋转（加载指示器）
+   ═══════════════════════════════════════════ */
+
+@keyframes spin-soft {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ═══════════════════════════════════════════
+   39. 复选框弹跳
+   ═══════════════════════════════════════════ */
+
+@keyframes checkbox-pop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* ═══════════════════════════════════════════
+   40. 在线状态指示点脉冲
+   ═══════════════════════════════════════════ */
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+
+/* ═══════════════════════════════════════════
+   41. CSS 数字递增
+   ═══════════════════════════════════════════ */
+
+@keyframes counter {
+  from { --num: 0; }
+  to { --num: 100; }
+}
+
+/* ═══════════════════════════════════════════
+   应用类 — 动画绑定
+   ═══════════════════════════════════════════ */
+
+.animate-fade-in       { animation: fade-in var(--duration-normal) var(--ease-apple-default) both; }
+.animate-fade-out      { animation: fade-out var(--duration-quick) var(--ease-apple-default) both; }
+.animate-page-in       { animation: page-in 0.25s var(--ease-apple-default); }
+.animate-scale-in      { animation: scale-in var(--duration-normal) var(--ease-apple-default) both; }
+.animate-scale-out     { animation: scale-out var(--duration-quick) var(--ease-in) both; }
+.animate-scale-pulse   { animation: scale-pulse var(--duration-slow) var(--ease-smooth) both; }
+.animate-slide-in-left { animation: slide-in-left var(--duration-normal) var(--ease-apple-default) both; }
+.animate-slide-in-right{ animation: slide-in-right var(--duration-normal) var(--ease-apple-default) both; }
+.animate-slide-in-up   { animation: slide-in-up var(--duration-normal) var(--ease-apple-default) both; }
+.animate-slide-in-down { animation: slide-in-down var(--duration-normal) var(--ease-apple-default) both; }
+.animate-popover-in    { animation: popover-in var(--duration-quick) var(--ease-apple-default) both; }
+.animate-modal-in      { animation: modal-in var(--duration-normal) var(--ease-smooth) both; }
+.animate-modal-backdrop-in { animation: modal-backdrop-in var(--duration-quick) var(--ease-apple-default) both; }
+.animate-bounce-in     { animation: bounce-in var(--duration-slow) var(--ease-smooth) both; }
+.animate-shake-x       { animation: shake-x var(--duration-slow) var(--ease-apple-default) both; }
+.animate-pulse-glow    { animation: pulse-glow 2s infinite; }
+.animate-skeleton-pulse{ animation: skeleton-pulse 1.5s ease-in-out infinite; }
+.animate-blink-cursor  { animation: blink-cursor 0.8s step-end infinite; }
+.animate-float         { animation: float 3s var(--ease-smooth) infinite; }
+.animate-float-slow    { animation: float-slow 6s var(--ease-smooth) infinite; }
+.animate-breathe       { animation: breathe 4s var(--ease-smooth) infinite; }
+.animate-bell-ring     { animation: bell-ring 0.6s var(--ease-apple-default) both; }
+.animate-dot-blink     { animation: dot-blink 1.5s ease-in-out infinite; }
+.animate-status-pulse  { animation: status-pulse 1.5s ease-in-out infinite; }
+
+/* 骨架屏 (原 index.css) */
+.animate-shimmer {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    transparent 40%,
+    rgba(255, 255, 255, 0.3) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s ease-in-out infinite;
+}
+
+/* 无限旋转 */
+.animate-spin       { animation: spin 1s linear infinite; }
+.animate-spin-slow  { animation: spin-slow 3s linear infinite; }
+
+/* ═══════════════════════════════════════════
+   减少动画偏好适配
+   ═══════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ambient-orb { display: none; }
+}

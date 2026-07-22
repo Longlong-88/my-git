@@ -1,0 +1,53 @@
+/* themes/_light.css — 浅色主题 (可选切换) v2.0 */
+
+.light {
+  /* ── 背景层级 ── */
+  --bg-base:        #F5F5F7;
+  --bg-surface:     #FFFFFF;
+  --bg-surface-2:   #F0F0F2;
+  --bg-elevated:    #FFFFFF;
+
+  /* ── 文字 ── */
+  --text-primary:    #1D1D1F;
+  --text-secondary:  #6E6E73;
+  --text-tertiary:   #86868B;
+  --text-quaternary: #AEAEB2;
+
+  /* ── 边框与分隔 ── */
+  --border-subtle: rgba(0,0,0,0.06);
+  --border-strong: rgba(0,0,0,0.10);
+  --divider:       rgba(0,0,0,0.04);
+
+  /* ── 语义色（亮色模式微调）── */
+  --accent-blue:   #007AFF;
+
+  /* ── shadcn/ui 兼容 ── */
+  --background:           var(--bg-base);
+  --foreground:           var(--text-primary);
+  --card:                 var(--bg-surface);
+  --card-foreground:      var(--text-primary);
+  --popover:              var(--bg-elevated);
+  --popover-foreground:   var(--text-primary);
+  --primary:              var(--accent-blue);
+  --primary-foreground:   #FFFFFF;
+  --secondary:            var(--bg-surface-2);
+  --secondary-foreground: var(--text-primary);
+  --muted:                var(--bg-surface-2);
+  --muted-foreground:     var(--text-tertiary);
+  --accent:               rgba(0, 122, 255, 0.08);
+  --accent-foreground:    var(--accent-blue);
+  --destructive:          #FF3B30;
+  --destructive-foreground: #FFFFFF;
+  --border:               var(--border-subtle);
+  --input:                rgba(0, 0, 0, 0.06);
+  --ring:                 rgba(0, 122, 255, 0.25);
+
+  --sidebar:                    var(--bg-base);
+  --sidebar-foreground:         var(--text-primary);
+  --sidebar-primary:            var(--accent-blue);
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent:             var(--bg-surface-2);
+  --sidebar-accent-foreground:  var(--text-primary);
+  --sidebar-border:             var(--border-subtle);
+  --sidebar-ring:               rgba(0, 122, 255, 0.25);
+}

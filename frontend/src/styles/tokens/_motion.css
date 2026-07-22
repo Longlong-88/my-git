@@ -1,0 +1,30 @@
+/* tokens/_motion.css — 动效 Token v2.0 */
+/* 禁用弹跳/弹性缓动，严格遵循动画规范 */
+
+:root {
+  /* 缓动函数 */
+  --ease-apple-default: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-out:           cubic-bezier(0.0, 0.0, 0.2, 1);
+  --ease-in:            cubic-bezier(0.4, 0.0, 1, 1);
+  --ease-smooth:        cubic-bezier(0.4, 0.0, 0.6, 1);
+
+  /* 动效时长 */
+  --duration-instant: 80ms;
+  --duration-quick:   100ms;
+  --duration-fast:    150ms;
+  --duration-normal:  200ms;
+  --duration-slow:    300ms;
+  --duration-glacial: 500ms;
+
+  /* 交错延迟 */
+  --delay-stagger-xs: 30ms;
+  --delay-stagger-sm: 50ms;
+  --delay-stagger-md: 80ms;
+
+  /* 圆角阶梯 */
+  --radius-sm:  6px;
+  --radius-md:  10px;
+  --radius-lg:  14px;
+  --radius-xl:  20px;
+  --radius-2xl: 24px;
+}

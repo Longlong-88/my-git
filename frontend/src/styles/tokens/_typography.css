@@ -1,0 +1,32 @@
+/* tokens/_typography.css — 字体规范 v2.0 */
+
+:root {
+  --font-sans:    "SF Pro Text", -apple-system, "Helvetica Neue", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "SF Pro Display", -apple-system, "Helvetica Neue", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:    "SF Mono", "Consolas", "Liberation Mono", monospace;
+
+  /* ── 字号层级 ── */
+  --text-display-size:      24px;
+  --text-display-weight:    700;
+  --text-display-tracking:  -0.02em;
+
+  --text-title-size:        17px;
+  --text-title-weight:      600;
+  --text-title-tracking:    -0.01em;
+
+  --text-body-size:         14px;
+  --text-body-weight:       400;
+  --text-body-tracking:     0;
+
+  --text-caption-size:      12px;
+  --text-caption-weight:    400;
+  --text-caption-tracking:  0;
+
+  --text-tiny-size:         11px;
+  --text-tiny-weight:       500;
+  --text-tiny-tracking:     0.02em;
+
+  /* KPI 数值 */
+  --text-number-size:       28px;
+  --text-number-weight:     700;
+}

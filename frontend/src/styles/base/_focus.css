@@ -1,0 +1,12 @@
+/* base/_focus.css — 焦点环样式 */
+
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--brand-accent-ring);
+}
+
+/* 通用可聚焦元素焦点可见样式 */
+:focus-visible {
+  outline: 2px solid var(--brand-accent-ring);
+  outline-offset: 2px;
+}

@@ -1,0 +1,239 @@
+/* base/_accessibility.css — 无障碍与 RTL 支持
+ *
+ * WCAG 2.1 AA 关键改进:
+ *   1. Skip-to-content 跳过导航链接
+ *   2. 焦点可见指示器 (全局)
+ *   3. 屏幕阅读器专用类
+ *   4. CSS 逻辑属性 RTL 支持
+ *   5. prefers-contrast 高对比度主题
+ *   6. prefers-color-scheme 系统主题跟随
+ */
+
+/* ═══════════════════════════════════════════
+   Skip-to-content — 键盘用户跳过导航
+   ═══════════════════════════════════════════ */
+
+.skip-to-content {
+  position: absolute;
+  top: -100%;
+  left: 0;
+  z-index: 9999;
+  padding: 0.75rem 1.25rem;
+  background: var(--brand-accent);
+  color: white;
+  font-weight: var(--weight-medium);
+  font-size: var(--text-sm);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  text-decoration: none;
+  transition: top 0.2s var(--ease-apple-default);
+}
+
+.skip-to-content:focus {
+  top: 0;
+  outline: none;
+  box-shadow: 0 4px 16px rgba(0, 113, 227, 0.4);
+}
+
+/* ═══════════════════════════════════════════
+   全局焦点指示器增强
+   ═══════════════════════════════════════════ */
+
+:focus-visible {
+  outline: 2px solid var(--brand-accent-ring, var(--brand-500));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 对于特殊表面元素，使用更明显的焦点环 */
+.apple-card:focus-visible {
+  outline-color: var(--brand-400);
+  outline-offset: -2px;
+}
+
+/* ═══════════════════════════════════════════
+   屏幕阅读器专用类
+   ═══════════════════════════════════════════ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.sr-only-focusable:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.sr-only-focusable:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: inherit;
+  margin: inherit;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+/* aria-live 动态内容区域 */
+[aria-live="polite"] {
+  /* 默认无需特殊样式 */
+}
+
+[aria-live="assertive"] {
+  /* 紧急通知区域 — 确保可见 */
+}
+
+/* ═══════════════════════════════════════════
+   CSS 逻辑属性 — RTL (从右到左) 支持
+   ═══════════════════════════════════════════ */
+
+/* 全局使用逻辑属性替代物理属性 */
+:root {
+  /* 这些属性在 RTL 语言中自动翻转 */
+  direction: ltr;
+}
+
+/* RTL 覆盖 — 由 JS 在 <html dir="rtl"> 上触发 */
+[dir="rtl"] {
+  direction: rtl;
+}
+
+/* 使用逻辑属性的通用工具类 */
+.logical-padding {
+  padding-inline: 1rem;
+  padding-block: 0.75rem;
+}
+
+.logical-margin {
+  margin-inline: 1rem;
+  margin-block: 0.5rem;
+}
+
+/* 侧边栏相关 — RTL 下自动镜像 */
+[dir="rtl"] .sidebar {
+  left: auto;
+  right: 0;
+}
+
+[dir="rtl"] .sidebar-mobile {
+  left: auto;
+  right: 0;
+  border-radius: var(--radius-2xl) 0 0 var(--radius-2xl);
+}
+
+/* 导航指示器 */
+[dir="rtl"] .nav-indicator {
+  left: auto;
+  right: 0;
+}
+
+/* ═══════════════════════════════════════════
+   prefers-contrast — 高对比度主题
+   ═══════════════════════════════════════════ */
+
+@media (prefers-contrast: high) {
+  :root {
+    --border: var(--neutral-700);
+    --input: var(--neutral-700);
+    --muted-foreground: var(--neutral-800);
+  }
+
+  .dark {
+    --border: var(--neutral-300);
+    --input: var(--neutral-300);
+    --muted-foreground: var(--neutral-200);
+  }
+
+  /* 增强焦点可见性 */
+  :focus-visible {
+    outline-width: 3px;
+    outline-style: solid;
+  }
+}
+
+@media (prefers-contrast: low) {
+  /* 降低视觉噪音 */
+  .apple-card {
+    backdrop-filter: none;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   prefers-color-scheme — 系统主题自动跟随
+   ═══════════════════════════════════════════ */
+
+/* 默认跟随系统主题 (通过 JS 设置 data-theme 属性) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   无障碍表单增强
+   ═══════════════════════════════════════════ */
+
+/* 确保 label 可点击 */
+label {
+  cursor: pointer;
+}
+
+/* 必填字段指示器 */
+[aria-required="true"]::after,
+input[required] + label::after {
+  content: " *";
+  color: var(--danger-500);
+  font-weight: var(--weight-bold);
+}
+
+/* 错误状态关联 */
+[aria-invalid="true"] {
+  border-color: var(--danger-500);
+  box-shadow: 0 0 0 1px var(--danger-500);
+}
+
+/* 错误描述 */
+[aria-describedby][aria-invalid="true"] + .error-message,
+.error-message[role="alert"] {
+  color: var(--danger-500);
+  font-size: var(--text-xs);
+  margin-top: 0.25rem;
+}
+
+/* ═══════════════════════════════════════════
+   屏幕缩放支持 (200% 不丢失内容)
+   ═══════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  /* 确保所有内容在小屏幕上可滚动 */
+  .responsive-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* 响应式字体大小 (使用 rem 确保可缩放) */
+@media screen and (min-resolution: 2dppx) {
+  /* Retina 屏幕 — 无需特殊处理，使用矢量图标 */
+}

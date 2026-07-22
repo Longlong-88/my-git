@@ -1,0 +1,269 @@
+/* tokens/_colors-oklch.css — 苹果浅色系完整色板 */
+/* 亮色主题 :root，暗色主题 .dark */
+
+/* ═══════════════════════════════════════════
+   亮色主题 — Apple Light Palette
+   ═══════════════════════════════════════════ */
+:root {
+  /* ── 页面底色（Apple 标准暖灰）── */
+  --page-bg: #f5f5f7;
+  --page-bg-oklch: oklch(0.965 0.002 90);
+
+  /* ── 表面 / 卡片色 ── */
+  --surface-primary: rgba(255, 255, 255, 0.88);
+  --surface-elevated: rgba(255, 255, 255, 0.92);
+  --surface-pressed: rgba(0, 0, 0, 0.04);
+  --surface-sidebar: rgba(255, 255, 255, 0.82);
+
+  /* ── 文字色（苹果 Human Interface Guidelines 对齐）── */
+  --text-primary: #1d1d1f;       /* 近黑但不刺眼 */
+  --text-secondary: #86868b;     /* 灰但不脏 */
+  --text-tertiary: #aeaeb2;      /* 占位/禁用，可见但不喧宾夺主 */
+  --text-quaternary: #c7c7cc;    /* 最浅文字，几乎不用的辅助 */
+
+  /* ── 品牌色 — Apple Blue ── */
+  --brand-50:  #e5f0ff;
+  --brand-100: #cce4ff;
+  --brand-200: #99c9ff;
+  --brand-300: #66aefe;
+  --brand-400: #409cff;
+  --brand-500: #007AFF;          /* 苹果经典蓝 */
+  --brand-600: #0066d6;
+  --brand-700: #0052ad;
+  --brand-800: #003d85;
+  --brand-900: #00295c;
+
+  /* 品牌蓝 OKLCH 等价（用于需要 OKLCH 的渐变） */
+  --brand-oklch: oklch(0.55 0.22 255);
+
+  /* ── 语义色 — Green（成功 / 增长 / 完成）── */
+  --success-50:  #e8f8ed;
+  --success-100: #d1f2db;
+  --success-300: #6dd98a;
+  --success-500: #30d158;        /* 苹果绿 iOS 13+ */
+  --success-700: #248a3d;
+
+  /* ── 语义色 — Orange（警告 / 注意）── */
+  --warning-50:  #fff3e5;
+  --warning-100: #ffe6cc;
+  --warning-300: #ffb366;
+  --warning-500: #ff9f0a;        /* 苹果橙 */
+  --warning-700: #b36a00;
+
+  /* ── 语义色 — Red（错误 / 下降 / 危险）── */
+  --danger-50:  #ffe5e5;
+  --danger-100: #ffcccc;
+  --danger-300: #ff6666;
+  --danger-500: #ff453a;         /* 苹果红 */
+  --danger-700: #b32922;
+
+  /* ── 语义色 — Purple（信息 / 高级功能 / AI）── */
+  --purple-50:  #f3e8fa;
+  --purple-100: #e8d1f5;
+  --purple-300: #c87aeb;
+  --purple-500: #af52de;         /* 苹果紫 */
+  --purple-700: #7a3996;
+
+  /* ── 语义色 — Blue（实时 / 活跃 / 链接）── */
+  --info-50:  #e5f7fd;
+  --info-100: #cceffb;
+  --info-300: #66d7f7;
+  --info-500: #0071e3;           /* 苹果蓝 iOS 13+ */
+  --info-700: #3f8caf;
+
+	/* ── 图表色板（淡蓝色系 10 色 — Apple Blue 核心）── */
+	--chart-1:  #007AFF;	/* 苹果蓝 */
+	--chart-2:  #5AC8FA;	/* 天蓝青 */
+	--chart-3:  #5856D6;	/* 靛蓝紫 */
+	--chart-4:  #30B0C7;	/* 青绿 */
+	--chart-5:  #409CFF;	/* 中蓝 */
+	--chart-6:  #66AEFE;	/* 浅天蓝 */
+	--chart-7:  #0A84FF;	/* 亮蓝 */
+	--chart-8:  #0096FF;	/* 蔚蓝 */
+	--chart-9:  #7B8AFF;	/* 蓝紫 */
+	--chart-10: #3B82F6;	/* 宝蓝 */
+
+	/* 语义别名保留（兼容旧引用） */
+	--chart-blue:   var(--chart-1);
+	--chart-green:  var(--chart-4);
+	--chart-orange: var(--chart-6);
+	--chart-purple: var(--chart-3);
+	--chart-red:    var(--chart-7);
+	--chart-cyan:   var(--chart-2);
+	--chart-teal:   var(--chart-4);
+	--chart-pink:   var(--chart-9);
+	--chart-indigo: var(--chart-3);
+	--chart-yellow: var(--chart-2);
+
+  /* ── 液态玻璃专用变量 ── */
+  --glass-bg:        rgba(255, 255, 255, 0.88);
+  --glass-blur:      40px;
+  --glass-saturate:  1.15;
+  --glass-border:    rgba(0, 0, 0, 0.06);
+  --glass-shadow-1:  0 1px 2px rgba(0, 0, 0, 0.04);
+  --glass-shadow-2:  0 4px 8px rgba(0, 0, 0, 0.04);
+  --glass-shadow-3:  0 12px 24px rgba(0, 0, 0, 0.06);
+
+  /* ── 分割线 ── */
+  --separator: rgba(0, 0, 0, 0.06);
+  --separator-strong: rgba(0, 0, 0, 0.10);
+  --border-color: rgba(0, 0, 0, 0.06);   /* 组件内边框 */
+
+  /* ── 中性灰（保留用于过渡/骨架屏等）── */
+  --neutral-50:  oklch(0.985 0 0);
+  --neutral-100: oklch(0.95 0.001 90);
+  --neutral-200: oklch(0.90 0.001 90);
+  --neutral-300: oklch(0.82 0.001 90);
+  --neutral-400: oklch(0.72 0.001 90);
+  --neutral-500: oklch(0.60 0.001 90);
+  --neutral-600: oklch(0.48 0.001 90);
+  --neutral-700: oklch(0.35 0.001 90);
+  --neutral-800: oklch(0.22 0.001 90);
+  --neutral-900: oklch(0.13 0.001 90);
+
+  /* ── 品牌 Accent 兼容别名 ── */
+  --brand-accent: #007AFF;
+  --brand-accent-light: #409cff;
+  --brand-accent-ring: rgba(0, 122, 255, 0.25);
+
+  /* ── 语义色兼容别名 ── */
+  --color-success: var(--success-500);
+  --color-warning: var(--warning-500);
+  --color-danger: var(--danger-500);
+  --color-info: var(--info-500);
+
+  /* ── 语义色背景 + 文字（Badge/Tag/Pill 专用）── */
+  --color-success-bg:  rgba(48, 209, 88, 0.09);
+  --color-success-text: #1d8348;
+  --color-warning-bg:  rgba(255, 159, 10, 0.09);
+  --color-warning-text: #c77a00;
+  --color-danger-bg:   rgba(255, 69, 58, 0.09);
+  --color-danger-text:  #cc3330;
+  --color-info-bg:     rgba(0, 113, 227, 0.07);
+  --color-info-text:   #0071e3;
+  --color-purple:      #5856d6;
+  --color-purple-bg:   rgba(88, 86, 214, 0.08);
+
+  /* ── 手册完整别名（Apple HIG Design Tokens）── */
+  --bg-primary:           var(--page-bg);
+  --bg-surface:           #ffffff;
+  --bg-surface-secondary: #fafafa;
+  --bg-hover:             rgba(0, 0, 0, 0.03);
+  --bg-active:            rgba(0, 113, 227, 0.07);
+  --text-inverse:         #ffffff;
+  --accent:               #0071e3;
+  --accent-hover:         #0077ed;
+  --accent-pressed:       #0061c8;
+  --border-light:         rgba(0, 0, 0, 0.06);
+  --border-medium:        rgba(0, 0, 0, 0.11);
+  --border-strong:        rgba(0, 0, 0, 0.16);
+  --border-focus:         var(--brand-accent);
+  --radius-pill:          100px;
+  --space-section:        40px;
+  --text-label:           11px;
+  --line-height-heading:  1.2;
+  --line-height-body:     1.6;
+  --font-family-base:     "Noto Sans SC", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-mono:     "SF Mono", "Consolas", "Liberation Mono", monospace;
+  --font-family-number:   "SF Pro Display", "Inter", -apple-system, sans-serif;
+  --transition-fast:      0.12s ease;
+  --transition-normal:    0.2s ease;
+  --chart-blue:           var(--brand-accent);
+  --chart-blue-light:     rgba(0, 113, 227, 0.3);
+  --chart-blue-pale:      rgba(0, 113, 227, 0.08);
+  --chart-purple-light:   rgba(88, 86, 214, 0.3);
+}
+
+/* ═══════════════════════════════════════════
+   暗色主题 — Apple Dark Palette
+   ═══════════════════════════════════════════ */
+.dark {
+  /* ── 页面底色（微暖黑）── */
+  --page-bg: #0d0d0f;
+  --page-bg-oklch: oklch(0.13 0.001 90);
+
+  /* ── 表面 / 卡片色 ── */
+  --surface-primary: rgba(28, 28, 30, 0.82);
+  --surface-elevated: rgba(44, 44, 46, 0.88);
+  --surface-pressed: rgba(255, 255, 255, 0.06);
+  --surface-sidebar: rgba(28, 28, 30, 0.78);
+
+  /* ── 文字色 ── */
+  --text-primary: #f5f5f7;
+  --text-secondary: #98989d;
+  --text-tertiary: #6e6e73;
+  --text-quaternary: #48484a;
+
+  /* ── 品牌蓝暗色适配（稍亮以保持可读）── */
+  --brand-500: #409cff;
+  --brand-600: #007AFF;
+  --brand-accent: #409cff;
+  --brand-accent-light: #66aefe;
+  --brand-accent-ring: rgba(64, 156, 255, 0.25);
+
+	/* ── 图表色暗色适配（淡蓝色系提亮）── */
+	--chart-1:  #409CFF;	/* 苹果蓝（暗色提亮） */
+	--chart-2:  #64D2FF;	/* 天蓝青 */
+	--chart-3:  #6B64F0;	/* 靛蓝紫 */
+	--chart-4:  #40C8E0;	/* 青绿 */
+	--chart-5:  #66AEFE;	/* 中蓝 */
+	--chart-6:  #8ECAFF;	/* 浅天蓝 */
+	--chart-7:  #45A8FF;	/* 亮蓝 */
+	--chart-8:  #40B4FF;	/* 蔚蓝 */
+	--chart-9:  #9B9EFF;	/* 蓝紫 */
+	--chart-10: #60A5FA;	/* 宝蓝 */
+
+	/* 语义别名（暗色） */
+	--chart-blue:   var(--chart-1);
+	--chart-green:  var(--chart-4);
+	--chart-orange: var(--chart-6);
+	--chart-purple: var(--chart-3);
+	--chart-red:    var(--chart-7);
+	--chart-cyan:   var(--chart-2);
+	--chart-teal:   var(--chart-4);
+	--chart-pink:   var(--chart-9);
+	--chart-indigo: var(--chart-3);
+	--chart-yellow: var(--chart-2);
+
+  /* ── 液态玻璃暗色 ── */
+  --glass-bg:        rgba(28, 28, 30, 0.82);
+  --glass-blur:      40px;
+  --glass-saturate:  1.2;
+  --glass-border:    rgba(255, 255, 255, 0.08);
+  --glass-shadow-1:  0 1px 2px rgba(0, 0, 0, 0.16);
+  --glass-shadow-2:  0 4px 8px rgba(0, 0, 0, 0.18);
+  --glass-shadow-3:  0 12px 24px rgba(0, 0, 0, 0.22);
+
+  /* ── 分割线暗色 ── */
+  --separator: rgba(255, 255, 255, 0.08);
+  --separator-strong: rgba(255, 255, 255, 0.12);
+  --border-color: rgba(255, 255, 255, 0.08);   /* 组件内边框 */
+
+  /* ── 语义色背景暗色适配 (用于徽章/标签背景) ── */
+  --success-50:  rgba(48, 209, 88, 0.14);
+  --success-100: rgba(48, 209, 88, 0.20);
+  --warning-50:  rgba(255, 159, 10, 0.14);
+  --warning-100: rgba(255, 159, 10, 0.20);
+  --danger-50:   rgba(255, 69, 58, 0.14);
+  --danger-100:  rgba(255, 69, 58, 0.20);
+  --brand-50:    rgba(64, 156, 255, 0.12);
+  --brand-100:   rgba(64, 156, 255, 0.18);
+
+  /* ── 手册完整别名（暗色适配）── */
+  --bg-primary:           var(--page-bg);
+  --bg-surface:           #1c1c1e;
+  --bg-surface-secondary: #2c2c2e;
+  --bg-hover:             rgba(255, 255, 255, 0.06);
+  --bg-active:            rgba(0, 122, 255, 0.15);
+  --text-inverse:         #0f0f0f;
+  --accent:               #409cff;
+  --accent-hover:         #66aefe;
+  --accent-pressed:       #007AFF;
+  --border-light:         rgba(255, 255, 255, 0.08);
+  --border-medium:        rgba(255, 255, 255, 0.12);
+  --border-strong:        rgba(255, 255, 255, 0.18);
+  --border-focus:         var(--brand-accent);
+  --chart-blue-light:     rgba(0, 122, 255, 0.3);
+  --chart-blue-pale:      rgba(0, 122, 255, 0.15);
+  --chart-purple-light:   rgba(107, 100, 240, 0.3);
+}

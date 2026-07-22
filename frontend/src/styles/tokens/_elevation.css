@@ -1,0 +1,19 @@
+/* tokens/_elevation.css — 无阴影标高体系 v2.0 */
+/* 纯靠背景亮度层级区分，不使用任何阴影 */
+
+:root {
+  /* Z-Index 层级 */
+  --z-base:           0;
+  --z-dropdown:       100;
+  --z-sticky:         200;
+  --z-modal-backdrop: 300;
+  --z-modal:          400;
+  --z-toast:          500;
+  --z-tooltip:        600;
+
+  /* Surface 标高 — 直接映射到背景色变量 */
+  --surface-0:  var(--bg-base);        /* 页面主背景 */
+  --surface-1:  var(--bg-surface);     /* 卡片/容器 */
+  --surface-2:  var(--bg-surface-2);   /* 悬浮层/下拉 */
+  --surface-3:  var(--bg-elevated);    /* 模态/最高层 */
+}

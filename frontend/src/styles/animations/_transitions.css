@@ -1,0 +1,101 @@
+/* animations/_transitions.css — 过渡工具类 */
+
+/* ═══════════════════════════════════════════
+   基础过渡预设
+   ═══════════════════════════════════════════ */
+
+.transition-fast {
+  transition: all var(--duration-micro) var(--ease-apple-default);
+}
+
+.transition-quick {
+  transition: all var(--duration-quick) var(--ease-apple-default);
+}
+
+.transition-normal {
+  transition: all var(--duration-normal) var(--ease-apple-default);
+}
+
+.transition-slow {
+  transition: all var(--duration-slow) var(--ease-apple-default);
+}
+
+.transition-glacial {
+  transition: all var(--duration-glacial) var(--ease-apple-default);
+}
+
+/* ═══════════════════════════════════════════
+   属性特定过渡
+   ═══════════════════════════════════════════ */
+
+.transition-transform {
+  transition: transform var(--duration-normal) var(--ease-apple-default);
+}
+
+.transition-opacity {
+  transition: opacity var(--duration-quick) var(--ease-apple-default);
+}
+
+.transition-colors {
+  transition:
+    background-color var(--duration-normal) var(--ease-apple-default),
+    border-color var(--duration-normal) var(--ease-apple-default),
+    color var(--duration-normal) var(--ease-apple-default);
+}
+
+/* ═══════════════════════════════════════════
+   缩放反馈 (按钮/可交互元素)
+   ═══════════════════════════════════════════ */
+
+.transition-press {
+  transition: transform var(--duration-micro) var(--ease-apple-default);
+}
+
+.transition-press:active {
+  transform: scale(0.97);
+}
+
+/* ═══════════════════════════════════════════
+   交错过场 (配合 stagger delay)
+   ═══════════════════════════════════════════ */
+
+.stagger-item {
+  opacity: 0;
+  animation: slide-in-up var(--duration-normal) var(--ease-apple-default) forwards;
+}
+
+.stagger-xs { animation-delay: var(--delay-stagger-xs); }
+.stagger-sm { animation-delay: var(--delay-stagger-sm); }
+.stagger-md { animation-delay: var(--delay-stagger-md); }
+
+/* ═══════════════════════════════════════════
+   可见性过渡 (搭配 opacity)
+   ═══════════════════════════════════════════ */
+
+.transition-visible {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-normal) var(--ease-apple-default),
+    visibility 0s var(--duration-normal);
+}
+
+.transition-visible.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--duration-normal) var(--ease-apple-default),
+    visibility 0s 0s;
+}
+
+/* ═══════════════════════════════════════════
+   主题切换过渡
+   ═══════════════════════════════════════════ */
+
+.theme-transition * {
+  transition:
+    background-color var(--duration-slow) var(--ease-apple-default),
+    border-color var(--duration-slow) var(--ease-apple-default),
+    color var(--duration-slow) var(--ease-apple-default),
+    box-shadow var(--duration-slow) var(--ease-apple-default) !important;
+}

@@ -1,0 +1,70 @@
+/* animations/_liquid-glass.css — 动画工具类
+ *
+ * 所有 @keyframes 已迁移至 _keyframes.css 统一注册中心。
+ * 本文件仅保留动画工具类绑定。
+ */
+
+/* ═══════════════════════════════════════════
+   动画工具类
+   ═══════════════════════════════════════════ */
+
+.animate-number-spring {
+  animation: number-spring 0.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.animate-scale-bounce {
+  animation: scale-bounce 0.4s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.animate-page-enter {
+  animation: page-enter 0.2s ease-out;
+}
+
+.animate-page-exit {
+  animation: page-exit 0.15s ease-in;
+}
+
+.animate-list-item-in {
+  animation: list-item-in-y 0.3s ease-out backwards;
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+.animate-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.04) 0%,
+    rgba(0, 0, 0, 0.07) 40%,
+    rgba(0, 0, 0, 0.04) 80%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+.animate-card-float {
+  animation: card-float 4s ease-in-out infinite;
+}
+
+.animate-glow-breathe {
+  animation: glow-breathe 2s ease-in-out infinite;
+}
+
+.animate-progress-flow {
+  background-size: 200% 200%;
+  animation: progress-flow 2s ease infinite;
+}
+
+.animate-spin-soft {
+  animation: spin-soft 0.8s linear infinite;
+}
+
+.animate-bar-grow {
+  animation: bar-grow-x 0.6s cubic-bezier(0.25, 0.1, 0.25, 1);
+  transform-origin: left center;
+}
+
+.animate-shake {
+  animation: shake 0.4s ease;
+}

@@ -1,0 +1,48 @@
+/* effects/_lighting.css — 环境光球装饰 */
+
+.ambient-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* 预设光球位置与颜色 */
+.ambient-orb-top-right {
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(0, 113, 227, 0.08), transparent 70%);
+  top: -300px;
+  right: -200px;
+}
+
+.ambient-orb-bottom-left {
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(100, 130, 200, 0.06), transparent 70%);
+  bottom: -200px;
+  left: -150px;
+}
+
+.ambient-orb-top-center {
+  width: 700px;
+  height: 400px;
+  background: radial-gradient(ellipse, rgba(0, 113, 227, 0.05), transparent 70%);
+  top: -200px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* 光球悬浮动画 */
+@keyframes orb-drift {
+  0%   { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(20px, -15px) scale(1.05); }
+  66%  { transform: translate(-15px, 10px) scale(0.95); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+.ambient-orb-animated {
+  animation: orb-drift 20s ease-in-out infinite;
+}

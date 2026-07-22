@@ -1,0 +1,16 @@
+/* tokens/_breakpoints.css — 响应式断点 + 容器查询变量 */
+
+:root {
+  /* 视口断点 (与 Tailwind 默认一致) */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-2xl: 1536px;
+
+  /* 容器查询命名 */
+  --container-dashboard: dashboard;
+  --container-stats: stats;
+  --container-chart: chart;
+  --container-card: card;
+}

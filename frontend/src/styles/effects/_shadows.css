@@ -1,0 +1,11 @@
+/* effects/_shadows.css — 阴影层级 + 光晕工具类 */
+
+.shadow-micro    { box-shadow: var(--shadow-micro); }
+.shadow-near     { box-shadow: var(--shadow-near); }
+.shadow-mid      { box-shadow: var(--shadow-mid); }
+.shadow-far      { box-shadow: var(--shadow-far); }
+.shadow-distant  { box-shadow: var(--shadow-distant); }
+
+.glow-brand      { box-shadow: var(--shadow-mid), var(--glow-brand); }
+.glow-success    { box-shadow: var(--shadow-near), var(--glow-success); }
+.glow-danger     { box-shadow: var(--shadow-near), var(--glow-danger); }

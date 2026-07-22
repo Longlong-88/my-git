@@ -1,0 +1,49 @@
+/* effects/_gradients.css — 渐变与装饰图案 */
+
+/* 点阵网格背景 */
+.bg-dot-grid {
+  background-image: radial-gradient(circle,
+    color-mix(in oklch, var(--foreground), transparent 92%) 1px,
+    transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* 径向光晕背景 */
+.bg-radial-glow {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(0, 113, 227, 0.06), transparent),
+    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(100, 130, 200, 0.04), transparent);
+}
+
+/* 渐变文字 */
+.gradient-text {
+  background: linear-gradient(135deg, var(--brand-400), var(--brand-600));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* 品牌渐变背景 */
+.bg-brand-gradient {
+  background: linear-gradient(135deg, var(--brand-400), var(--brand-600), var(--brand-700));
+}
+
+/* 成功渐变背景 */
+.bg-success-gradient {
+  background: linear-gradient(135deg, var(--success-300), var(--success-500), var(--success-700));
+}
+
+/* 危险渐变背景 */
+.bg-danger-gradient {
+  background: linear-gradient(135deg, var(--danger-300), var(--danger-500), var(--danger-700));
+}
+
+/* 高级紫渐变背景 */
+.bg-purple-gradient {
+  background: linear-gradient(135deg, var(--purple-300), var(--purple-500), var(--purple-700));
+}
+
+/* 表格行悬浮 */
+.glass-table-row:hover {
+  background: rgba(0, 0, 0, 0.02);
+}

@@ -1,0 +1,85 @@
+/* components/_form.css — Apple HIG 表单控件规范 */
+/* 手册 1.10 — 全站输入框 / 下拉 / Toggle 统一样式 */
+
+@layer components {
+  /* ── 输入框 ── */
+  input[type="text"].form-input,
+  input[type="number"].form-input,
+  input[type="email"].form-input,
+  input[type="password"].form-input,
+  input[type="url"].form-input,
+  textarea.form-input {
+    border: 1px solid var(--border-light, var(--border-subtle));
+    border-radius: var(--radius-sm, 6px);
+    padding: 8px 12px;
+    font-size: 14px;
+    font-family: var(--font-family-base, "Noto Sans SC", "PingFang SC", -apple-system, sans-serif);
+    color: var(--text-primary);
+    background: var(--bg-surface, #ffffff);
+    transition: border-color var(--transition-fast, 0.12s ease);
+  }
+  input.form-input:focus,
+  textarea.form-input:focus {
+    outline: none;
+    border-color: var(--border-focus, var(--accent));
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.1);
+  }
+  input.form-input::placeholder,
+  textarea.form-input::placeholder {
+    color: var(--text-tertiary);
+  }
+
+  /* ── 下拉选择器 ── */
+  select.form-select,
+  .custom-select {
+    border: 1px solid var(--border-light, var(--border-subtle));
+    border-radius: var(--radius-sm, 6px);
+    padding: 8px 12px;
+    font-size: 13.5px;
+    font-family: var(--font-family-base);
+    color: var(--text-primary);
+    background: var(--bg-surface, #ffffff);
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 30px;
+    appearance: none;
+  }
+  select.form-select:focus {
+    outline: none;
+    border-color: var(--border-focus, var(--accent));
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.1);
+  }
+
+  /* ── Toggle 开关（iOS 风格）── */
+  .toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    transition: background var(--transition-normal, 0.2s ease);
+    display: inline-flex;
+    align-items: center;
+  }
+  .toggle-switch.active {
+    background: var(--accent, #0071e3);
+  }
+  .toggle-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    transition: transform var(--transition-normal, 0.2s ease);
+  }
+  .toggle-switch.active::after {
+    transform: translateX(20px);
+  }
+}

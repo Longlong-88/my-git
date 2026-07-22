@@ -3,7 +3,7 @@ import { formatCurrency, formatTokens, formatPercentage, formatNumber, formatDat
 
 describe("formatCurrency", () => {
   it("formats large values with 2 decimal places", () => {
-    expect(formatCurrency(1234.56)).toBe("¥1234.56");
+    expect(formatCurrency(1234.56)).toBe("¥1,234.56");
   });
 
   it("formats medium values with 3 decimal places", () => {
@@ -20,7 +20,12 @@ describe("formatCurrency", () => {
 
   it("handles threshold at 100", () => {
     expect(formatCurrency(100)).toBe("¥100.00");
-    expect(formatCurrency(99.99)).toBe("¥99.990");
+    expect(formatCurrency(99.99)).toBe("¥99.99");
+  });
+
+  it("handles null and undefined safely", () => {
+    expect(formatCurrency(null)).toBe("-");
+    expect(formatCurrency(undefined)).toBe("-");
   });
 });
 
@@ -40,15 +45,29 @@ describe("formatTokens", () => {
   it("formats small numbers with locale", () => {
     expect(formatTokens(5000)).toBe("5,000");
   });
+
+  it("handles null and undefined safely", () => {
+    expect(formatTokens(null)).toBe("-");
+    expect(formatTokens(undefined)).toBe("-");
+  });
 });
 
 describe("formatPercentage", () => {
-  it("converts decimal to percentage string", () => {
-    expect(formatPercentage(0.856)).toBe("85.6%");
+  it("formats percentage value (already 0-100 from backend)", () => {
+    expect(formatPercentage(38.15)).toBe("38.1%");
+  });
+
+  it("formats small percentage values", () => {
+    expect(formatPercentage(0.1)).toBe("0.1%");
   });
 
   it("handles zero", () => {
     expect(formatPercentage(0)).toBe("0.0%");
+  });
+
+  it("handles null and undefined safely", () => {
+    expect(formatPercentage(null)).toBe("-");
+    expect(formatPercentage(undefined)).toBe("-");
   });
 });
 
@@ -68,10 +87,21 @@ describe("formatNumber", () => {
   it("formats small decimals", () => {
     expect(formatNumber(0.001)).toBe("0.0010");
   });
+
+  it("handles null and undefined safely", () => {
+    expect(formatNumber(null)).toBe("-");
+    expect(formatNumber(undefined)).toBe("-");
+  });
 });
 
 describe("formatDate", () => {
   it("extracts date portion from ISO string", () => {
     expect(formatDate("2026-06-04T12:00:00Z")).toBe("2026-06-04");
+  });
+
+  it("handles null and undefined safely", () => {
+    expect(formatDate(null)).toBe("-");
+    expect(formatDate(undefined)).toBe("-");
+    expect(formatDate("")).toBe("-");
   });
 });

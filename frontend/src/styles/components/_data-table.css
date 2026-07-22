@@ -1,0 +1,77 @@
+/* components/_data-table.css — Apple HIG 数据表格规范 */
+/* 手册 1.9 — 全站表格统一样式 */
+
+@layer components {
+  .data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+
+    /* 表头 */
+    thead th {
+      background: var(--bg-surface-secondary, var(--bg-surface));
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      text-align: left;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-light, var(--border-subtle));
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    /* 可排序列 */
+    th.sortable {
+      cursor: pointer;
+    }
+    th.sortable:hover {
+      color: var(--text-primary);
+    }
+    th.sortable::after {
+      content: "";
+      display: inline-block;
+      margin-left: 4px;
+      vertical-align: middle;
+      width: 8px;
+      height: 12px;
+      background: currentColor;
+      opacity: 0.3;
+    }
+
+    /* 数据行 */
+    tbody td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light, var(--border-subtle));
+      color: var(--text-primary);
+    }
+    tbody tr:hover td {
+      background: rgba(0, 0, 0, 0.012);
+    }
+
+    /* 数字列右对齐 + 等宽数字 */
+    td.number,
+    th.number {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-family-number, "SF Pro Display", "Inter", -apple-system, sans-serif);
+    }
+
+    /* 代码列 */
+    td.code {
+      font-family: var(--font-family-mono, "SF Mono", "Consolas", "Liberation Mono", monospace);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* 金额列 */
+    td.amount {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-family-number, "SF Pro Display", "Inter", -apple-system, sans-serif);
+      font-weight: 500;
+    }
+  }
+}

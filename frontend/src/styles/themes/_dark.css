@@ -1,0 +1,6 @@
+/* themes/_dark.css — 深色主题 (默认) v2.0 */
+/* 深色值已在 _colors.css :root 中设为默认，此文件保持 .dark 兼容 */
+
+.dark {
+  /* 所有变量继承 :root 中的深色值，无需额外覆盖 */
+}
