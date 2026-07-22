@@ -131,15 +131,15 @@ select = [
 ignore = [
     # 允许长行（由格式化器处理）
     "E501",
-    # 允许裸 except（现有模式）
+    # 允许裸 except — 用于 best-effort 清理和降级处理
     "E722",
-    # 允许某些情况下的可变默认值
+    # 允许可变默认值 — 项目中用作函数级缓存（非 bug）
     "B006",
-    # 允许 FastAPI Depends() 作为函数默认值（惯用模式）
+    # 允许 FastAPI Depends() 作为函数默认值（框架惯用模式，无法避免）
     "B008",
-    # 允许三元表达式替代 if/else
+    # 允许三元表达式替代 if/else — 可读性偏好
     "SIM108",
-    # 允许不带 encoding 的 open（streamlit 兼容）
+    # 允许不带 encoding 的 open — Windows 兼容性与第三方库兼容
     "SIM115",
 ]
 fixable = ["ALL"]
