@@ -1,0 +1,216 @@
+
+{{- if .Values.loki.enabled }}
+{{- /*
+  Loki Deployment — 日志聚合与查询引擎
+  特性: 持久化 chunks + index, S3 兼容存储, 健康探针
+*/ -}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cost-control.fullname" . }}-loki
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: loki
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "cost-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: loki
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "cost-control.labels" . | nindent 8 }}
+        app.kubernetes.io/component: loki
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name | default (include "cost-control.fullname" .) }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      containers:
+        - name: loki
+          image: {{ printf "%s%s:%s" (ternary (printf "%s/" .Values.global.imageRegistry) "" (ne .Values.global.imageRegistry "")) .Values.loki.image.repository .Values.loki.image.tag }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          args:
+            - -config.file=/etc/loki/loki-config.yaml
+            - -target=all
+            {{- if .Values.loki.persistence.enabled }}
+            - -boltdb.shipper.active-index-directory=/loki/index
+            - -boltdb.shipper.cache-location=/loki/index_cache
+            - -ingester.chunk-idle-period=30m
+            - -ingester.max-chunk-age=2h
+            - -ingester.chunk-target-size=1536000
+            - -ingester.chunk-retain-period=1m
+            - -ingester.max-transfer-retries=0
+            - -ingester.wal-dir=/loki/wal
+            {{- end }}
+
+          # ── 健康探针 ─────────────────────────────────────────────────────────
+          livenessProbe:
+            httpGet:
+              path: /ready
+              port: {{ .Values.loki.service.port }}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: {{ .Values.loki.service.port }}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: {{ .Values.loki.service.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+
+          # ── 端口 ─────────────────────────────────────────────────────────────
+          ports:
+            - name: http-metrics
+              containerPort: {{ .Values.loki.service.port }}
+              protocol: TCP
+            - name: grpc
+              containerPort: 9095
+              protocol: TCP
+
+          # ── 资源限制 ─────────────────────────────────────────────────────────
+          {{- with .Values.loki.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          # ── 卷挂载 ───────────────────────────────────────────────────────────
+          volumeMounts:
+            - name: loki-config
+              mountPath: /etc/loki/loki-config.yaml
+              subPath: loki-config.yaml
+              readOnly: true
+            {{- if .Values.loki.persistence.enabled }}
+            - name: loki-storage
+              mountPath: /loki
+            {{- end }}
+
+      # ── 卷定义 ───────────────────────────────────────────────────────────────
+      volumes:
+        - name: loki-config
+          configMap:
+            name: {{ include "cost-control.fullname" . }}-loki-config
+        {{- if .Values.loki.persistence.enabled }}
+        - name: loki-storage
+          persistentVolumeClaim:
+            claimName: {{ include "cost-control.fullname" . }}-loki
+        {{- end }}
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+---
+{{- /*
+  Loki ConfigMap — 日志聚合配置
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cost-control.fullname" . }}-loki-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: loki
+data:
+  loki-config.yaml: |
+    # AI Cost Control Expert — Loki 配置 (由 Helm 生成)
+    auth_enabled: false
+
+    server:
+      http_listen_port: {{ .Values.loki.service.port }}
+      grpc_listen_port: 9095
+      log_level: info
+
+    common:
+      path_prefix: /loki
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+
+    schema_config:
+      configs:
+        - from: 2024-01-01
+          store: boltdb-shipper
+          object_store: filesystem
+          schema: v12
+          index:
+            prefix: index_
+            period: 24h
+
+    storage_config:
+      boltdb_shipper:
+        active_index_directory: /loki/index
+        cache_location: /loki/index_cache
+        cache_ttl: 24h
+      filesystem:
+        directory: /loki/chunks
+
+    limits_config:
+      reject_old_samples: true
+      reject_old_samples_max_age: 168h
+      max_entries_limit_per_query: 5000
+      max_cache_freshness_per_query: 10m
+      enforce_metric_name: false
+
+    compactor:
+      working_directory: /loki/compactor
+      shared_store: filesystem
+
+    table_manager:
+      retention_deletes_enabled: true
+      retention_period: 720h
+
+    ingester:
+      lifecycler:
+        address: 127.0.0.1
+        ring:
+          kvstore:
+            store: inmemory
+          replication_factor: 1
+        final_sleep: 0s
+      chunk_idle_period: 30m
+      max_chunk_age: 2h
+      chunk_target_size: 1536000
+      chunk_retain_period: 1m
+      max_transfer_retries: 0
+      wal:
+        dir: /loki/wal
+{{- end }}

@@ -1,0 +1,145 @@
+
+{{- /*
+  应用配置 ConfigMap — 后端环境变量 + 监控组件配置
+*/ -}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cost-control.fullname" . }}-backend-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+data:
+  # ── 后端环境变量 ──────────────────────────────────────────────────────────
+  LOG_LEVEL: {{ .Values.backend.env.LOG_LEVEL | default "INFO" | quote }}
+  LOG_FORMAT: {{ .Values.backend.env.LOG_FORMAT | default "json" | quote }}
+  CACHE_L2_ENABLED: {{ .Values.backend.env.CACHE_L2_ENABLED | default "true" | quote }}
+  AUTH_ALGORITHM: {{ .Values.backend.env.AUTH_ALGORITHM | default "RS256" | quote }}
+  CORS_ORIGINS: {{ .Values.backend.env.CORS_ORIGINS | default "https://costcontrol.cc" | quote }}
+  APP_ENV: {{ .Values.global.env | default "production" | quote }}
+  APP_NAME: {{ include "cost-control.fullname" . | quote }}
+  PROMETHEUS_MULTIPROC_DIR: "/tmp"
+
+  # ── Prometheus 抓取配置 ────────────────────────────────────────────────────
+  prometheus.yml: |
+    # AI Cost Control Expert — Prometheus 配置 (由 Helm 生成)
+    global:
+      scrape_interval: {{ .Values.prometheus.config.scrapeInterval | default "15s" | quote }}
+      evaluation_interval: {{ .Values.prometheus.config.evaluationInterval | default "15s" | quote }}
+      scrape_timeout: 10s
+      external_labels:
+        app: cost-control
+        env: {{ .Values.global.env | default "production" | quote }}
+
+    # 告警规则文件
+    rule_files:
+      - "/etc/prometheus/rules/*.yml"
+
+    scrape_configs:
+      # ── Prometheus 自身监控
+      - job_name: prometheus
+        scrape_interval: 30s
+        static_configs:
+          - targets: ["localhost:9090"]
+
+      # ── Backend API 指标
+      - job_name: cost-control-backend
+        metrics_path: /metrics
+        scrape_interval: 15s
+        static_configs:
+          - targets:
+              - "{{ include "cost-control.fullname" . }}-backend:{{ .Values.backend.service.port }}"
+            labels:
+              service: backend
+              component: api
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: "http_requests_total|http_request_duration_seconds|cost_control_.*"
+            action: keep
+
+  # ── Prometheus 告警规则 ───────────────────────────────────────────────────
+  alert-rules.yml: |
+    # AI Cost Control Expert — 告警规则 (由 Helm 生成)
+    groups:
+      - name: cost-control-api
+        rules:
+          # ── API 实例 down
+          - alert: ApiInstanceDown
+            expr: up{job="cost-control-backend"} == 0
+            for: 2m
+            labels:
+              severity: critical
+              category: api
+            annotations:
+              summary: "API 实例 {{ "{{" }} $labels.instance {{ "}}" }} 已停止"
+              description: "Backend API 实例 {{ "{{" }} $labels.instance {{ "}}" }} 在过去 2 分钟内无响应"
+
+          # ── API 高错误率
+          - alert: ApiHighErrorRate
+            expr: rate(http_requests_total{job="cost-control-backend", status=~"5.."}[5m]) > 0.05
+            for: 5m
+            labels:
+              severity: critical
+              category: api
+            annotations:
+              summary: "API 错误率过高 (>5%)"
+              description: "5 分钟内 5xx 错误率 {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+          # ── API 高延迟
+          - alert: ApiHighLatency
+            expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="cost-control-backend"}[5m])) > 1
+            for: 5m
+            labels:
+              severity: warning
+              category: api
+            annotations:
+              summary: "API P95 延迟超过 1 秒"
+              description: "P95 延迟 {{ "{{" }} $value {{ "}}" }}s，超过 1s 阈值"
+
+          # ── 成本异常
+          - alert: CostSpikeDetected
+            expr: cost_control_daily_cost > cost_control_daily_cost offset 1d * 2
+            for: 5m
+            labels:
+              severity: warning
+              category: cost
+            annotations:
+              summary: "日度成本异常飙升"
+              description: "当日成本 {{ "{{" }} $value {{ "}}" }} 是昨日同期的 2 倍以上"
+
+          # ── 预算超限
+          - alert: BudgetExceeded
+            expr: cost_control_budget_usage_ratio > 0.9
+            for: 10m
+            labels:
+              severity: critical
+              category: cost
+            annotations:
+              summary: "预算使用率超过 90%"
+              description: "预算 {{ "{{" }} $labels.budget_name {{ "}}" }} 已使用 {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+      - name: cost-control-system
+        rules:
+          # ── 容器重启频繁
+          - alert: FrequentContainerRestarts
+            expr: rate(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[1h]) > 5
+            for: 10m
+            labels:
+              severity: warning
+              category: system
+            annotations:
+              summary: "容器重启过于频繁"
+              description: "Pod {{ "{{" }} $labels.pod {{ "}}" }} 容器 {{ "{{" }} $labels.container {{ "}}" }} 在过去 1 小时内重启了 {{ "{{" }} $value {{ "}}" }} 次"
+
+          # ── Pod 内存使用率过高
+          - alert: PodMemoryHigh
+            expr: container_memory_working_set_bytes{namespace="{{ .Release.Namespace }}"} / container_spec_memory_limit_bytes{namespace="{{ .Release.Namespace }}"} > 0.85
+            for: 5m
+            labels:
+              severity: warning
+              category: system
+            annotations:
+              summary: "Pod 内存使用率 > 85%"
+              description: "Pod {{ "{{" }} $labels.pod {{ "}}" }} 内存使用率 {{ "{{" }} $value | humanizePercentage {{ "}}" }}"

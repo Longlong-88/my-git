@@ -1,0 +1,202 @@
+
+{{- if .Values.prometheus.enabled }}
+{{- /*
+  Prometheus ConfigMap — 抓取配置 + 告警规则
+*/ -}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cost-control.fullname" . }}-prometheus-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: prometheus
+data:
+  # ── 主配置: 抓取目标 + 规则路径 ──────────────────────────────────────────────
+  prometheus.yml: |
+    global:
+      scrape_interval: {{ .Values.prometheus.config.scrapeInterval | default "15s" }}
+      evaluation_interval: {{ .Values.prometheus.config.evaluationInterval | default "15s" }}
+      scrape_timeout: 10s
+      external_labels:
+        app: cost-control
+        env: {{ .Values.global.env | default "production" }}
+        release: {{ .Release.Name }}
+
+    rule_files:
+      - "/etc/prometheus/rules/*.yml"
+
+    scrape_configs:
+      # ── Prometheus 自身
+      - job_name: prometheus
+        scrape_interval: 30s
+        static_configs:
+          - targets:
+              - "localhost:{{ .Values.prometheus.service.port }}"
+
+      # ── Backend API
+      - job_name: cost-control-backend
+        metrics_path: /metrics
+        scrape_interval: 15s
+        static_configs:
+          - targets:
+              - "{{ include "cost-control.fullname" . }}-backend:{{ .Values.backend.service.port }}"
+            labels:
+              service: backend
+              component: api
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: "http_requests_total|http_request_duration_seconds|cost_control_.*"
+            action: keep
+
+  # ── 告警规则 ────────────────────────────────────────────────────────────────
+  alert-rules.yml: |
+    groups:
+      # ── API 告警 ─────────────────────────────────────────────────────────
+      - name: cost-control-api
+        rules:
+          - alert: ApiInstanceDown
+            expr: up{job="cost-control-backend"} == 0
+            for: 2m
+            labels:
+              severity: critical
+              category: api
+            annotations:
+              summary: "API 实例 {{ "{{" }} $labels.instance {{ "}}" }} 已停止"
+              description: "Backend API 实例 {{ "{{" }} $labels.instance {{ "}}" }} 在过去 2 分钟内无响应"
+
+          - alert: ApiHighErrorRate
+            expr: |
+              rate(http_requests_total{job="cost-control-backend",status=~"5.."}[5m])
+              /
+              rate(http_requests_total{job="cost-control-backend"}[5m])
+              > 0.05
+            for: 5m
+            labels:
+              severity: critical
+              category: api
+            annotations:
+              summary: "API 5xx 错误率超过 5%"
+              description: "最近 5 分钟 5xx 错误率: {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+              runbook_url: "https://github.com/burton/AI-Cost-Control-Expert/wiki/alert-api-high-error"
+
+          - alert: ApiHighLatency
+            expr: |
+              histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="cost-control-backend"}[5m]))
+              > 1
+            for: 5m
+            labels:
+              severity: warning
+              category: api
+            annotations:
+              summary: "API P95 延迟超过 1 秒"
+              description: "P95 延迟: {{ "{{" }} $value {{ "}}" }}s, 阈值: 1s"
+
+          - alert: ApiSlowRequests
+            expr: |
+              histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{job="cost-control-backend"}[5m]))
+              > 5
+            for: 5m
+            labels:
+              severity: critical
+              category: api
+            annotations:
+              summary: "API P99 延迟超过 5 秒"
+              description: "P99 延迟: {{ "{{" }} $value {{ "}}" }}s, 阈值: 5s"
+
+      # ── 成本告警 ──────────────────────────────────────────────────────────
+      - name: cost-control-budget
+        rules:
+          - alert: CostSpikeDetected
+            expr: |
+              (cost_control_daily_cost - cost_control_daily_cost offset 1d)
+              / (cost_control_daily_cost offset 1d + 0.01)
+              > 1.0
+            for: 5m
+            labels:
+              severity: warning
+              category: cost
+            annotations:
+              summary: "日度成本异常飙升 (次日增长 > 100%)"
+              description: "当前日成本 / 昨日同期成本 比率: {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+          - alert: BudgetExceededWarning
+            expr: cost_control_budget_usage_ratio > 0.85
+            for: 10m
+            labels:
+              severity: warning
+              category: cost
+            annotations:
+              summary: "预算使用率超过 85%"
+              description: "预算 {{ "{{" }} $labels.budget_name {{ "}}" }} 已使用 {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+          - alert: BudgetExceededCritical
+            expr: cost_control_budget_usage_ratio > 0.95
+            for: 5m
+            labels:
+              severity: critical
+              category: cost
+            annotations:
+              summary: "预算使用率超过 95% — 即将耗尽!"
+              description: "预算 {{ "{{" }} $labels.budget_name {{ "}}" }} 已使用 {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+      # ── 系统资源告警 ──────────────────────────────────────────────────────
+      - name: cost-control-system
+        rules:
+          - alert: ContainerMemoryHigh
+            expr: |
+              container_memory_working_set_bytes{
+                namespace="{{ .Release.Namespace }}",
+                container!="",
+                container!="POD"
+              }
+              / container_spec_memory_limit_bytes{
+                namespace="{{ .Release.Namespace }}",
+                container!="",
+                container!="POD"
+              }
+              > 0.85
+            for: 5m
+            labels:
+              severity: warning
+              category: system
+            annotations:
+              summary: "容器内存使用率 > 85%"
+              description: "Pod {{ "{{" }} $labels.pod {{ "}}" }}/{{ "{{" }} $labels.container {{ "}}" }}: {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+          - alert: ContainerCPUHigh
+            expr: |
+              rate(container_cpu_usage_seconds_total{
+                namespace="{{ .Release.Namespace }}",
+                container!="",
+                container!="POD"
+              }[5m])
+              / (container_spec_cpu_quota{
+                namespace="{{ .Release.Namespace }}",
+                container!="",
+                container!="POD"
+              } / container_spec_cpu_period{
+                namespace="{{ .Release.Namespace }}",
+                container!="",
+                container!="POD"
+              })
+              > 0.85
+            for: 10m
+            labels:
+              severity: warning
+              category: system
+            annotations:
+              summary: "容器 CPU 使用率 > 85%"
+              description: "Pod {{ "{{" }} $labels.pod {{ "}}" }}/{{ "{{" }} $labels.container {{ "}}" }}: {{ "{{" }} $value | humanizePercentage {{ "}}" }}"
+
+          - alert: PodCrashLooping
+            expr: rate(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[15m]) > 0
+            for: 15m
+            labels:
+              severity: critical
+              category: system
+            annotations:
+              summary: "Pod 处于 CrashLoopBackOff 状态"
+              description: "Pod {{ "{{" }} $labels.pod {{ "}}" }} 容器 {{ "{{" }} $labels.container {{ "}}" }} 在过去 15 分钟重启了 {{ "{{" }} $value {{ "}}" }} 次"
+{{- end }}

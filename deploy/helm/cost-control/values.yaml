@@ -1,0 +1,369 @@
+# ============================================================================
+# AI Cost Control Expert — Helm Chart Values v2.0
+# ============================================================================
+# 部署: helm install cost-control . -f values-prod.yaml -n cost-control --create-namespace
+# 升级: helm upgrade cost-control . -f values-prod.yaml -n cost-control
+# ============================================================================
+
+global:
+  imageRegistry: ""
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  storageClass: ""
+  env: production
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ── 副本数 ─────────────────────────────────────────────────────────────────
+replicaCount:
+  backend: 2
+  frontend: 1
+  nginx: 1
+
+# ══════════════════════════════════════════════════════════════════════════
+# Backend (FastAPI)
+# ══════════════════════════════════════════════════════════════════════════
+backend:
+  enabled: true
+  image:
+    repository: cost-control-backend
+    tag: latest
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 500m
+    limits:
+      memory: 1Gi
+      cpu: 2000m
+  healthCheck:
+    path: /health
+    port: 8000
+    initialDelaySeconds: 20
+    periodSeconds: 15
+  env:
+    LOG_LEVEL: "INFO"
+    LOG_FORMAT: "json"
+    CACHE_L2_ENABLED: "true"
+    AUTH_ALGORITHM: "RS256"
+    CORS_ORIGINS: "https://costcontrol.cc"
+  secrets:
+    DATABASE_URL: ""
+    REDIS_PASSWORD: ""
+    DEEPSEEK_API_KEY: ""
+    OPENAI_API_KEY: ""
+    ANTHROPIC_API_KEY: ""
+    SLACK_WEBHOOK_URL: ""
+    ENCRYPTION_KEY: ""
+    SENTRY_DSN: ""
+    COST_ALERT_EMAIL_USER: ""
+    COST_ALERT_EMAIL_PASS: ""
+  persistence:
+    enabled: true
+    size: 10Gi
+    dataMount: /app/data
+    reportsMount: /app/reports
+
+# ══════════════════════════════════════════════════════════════════════════
+# Frontend (React SPA + nginx)
+# ══════════════════════════════════════════════════════════════════════════
+frontend:
+  enabled: true
+  image:
+    repository: cost-control-frontend
+    tag: latest
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 500m
+  healthCheck:
+    path: /
+    port: 80
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  env:
+    VITE_API_BASE_URL: "/api/v1"
+
+# ══════════════════════════════════════════════════════════════════════════
+# Nginx (HTTPS 反向代理)
+# ══════════════════════════════════════════════════════════════════════════
+nginx:
+  enabled: true
+  image:
+    repository: nginx
+    tag: 1.28-alpine
+  service:
+    type: LoadBalancer
+    port: 80
+    targetPort: 80
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+    limits:
+      memory: 128Mi
+      cpu: 500m
+  healthCheck:
+    path: /health
+    port: 80
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  tls:
+    enabled: true
+    certManager: true
+    host: costcontrol.cc
+    secretName: cost-control-tls
+
+# ══════════════════════════════════════════════════════════════════════════
+# Redis (可选: 使用外部或内置)
+# ══════════════════════════════════════════════════════════════════════════
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7.4-alpine
+  service:
+    type: ClusterIP
+    port: 6379
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+    limits:
+      memory: 640Mi
+      cpu: 1000m
+  persistence:
+    enabled: true
+    size: 5Gi
+  config:
+    maxmemory: "512mb"
+    maxmemoryPolicy: "allkeys-lru"
+    appendonly: "yes"
+    save: "900 1 300 10 60 10000"
+
+# ══════════════════════════════════════════════════════════════════════════
+# PostgreSQL (可选: 外部提供)
+# ══════════════════════════════════════════════════════════════════════════
+postgresql:
+  enabled: false
+  # 如启用，使用 Bitnami PostgreSQL chart 或提供外部连接
+  externalUrl: ""
+
+# ══════════════════════════════════════════════════════════════════════════
+# 可观测性 — Prometheus
+# ══════════════════════════════════════════════════════════════════════════
+prometheus:
+  enabled: true
+  image:
+    repository: prom/prometheus
+    tag: v3.10
+  service:
+    type: ClusterIP
+    port: 9090
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: 1000m
+  persistence:
+    enabled: true
+    size: 20Gi
+  config:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retentionTime: 30d
+    retentionSize: 5GB
+
+# ══════════════════════════════════════════════════════════════════════════
+# 可观测性 — AlertManager
+# ══════════════════════════════════════════════════════════════════════════
+alertmanager:
+  enabled: true
+  image:
+    repository: prom/alertmanager
+    tag: v0.29
+  service:
+    type: ClusterIP
+    port: 9093
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+    limits:
+      memory: 128Mi
+      cpu: 250m
+  persistence:
+    enabled: true
+    size: 1Gi
+  config:
+    resolveTimeout: 5m
+    slackChannelCritical: "#alerts-critical"
+    slackChannelWarning: "#alerts-warning"
+    smtpHost: "smtp.example.com:587"
+
+# ══════════════════════════════════════════════════════════════════════════
+# 可观测性 — Grafana
+# ══════════════════════════════════════════════════════════════════════════
+grafana:
+  enabled: true
+  image:
+    repository: grafana/grafana
+    tag: 11.8.4
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 500m
+  persistence:
+    enabled: true
+    size: 5Gi
+  env:
+    adminUser: "admin"
+    adminPassword: "change-me-in-production"
+    rootUrl: "https://costcontrol.cc/grafana"
+    serveFromSubPath: "true"
+
+# ══════════════════════════════════════════════════════════════════════════
+# 可观测性 — Loki (日志聚合)
+# ══════════════════════════════════════════════════════════════════════════
+loki:
+  enabled: true
+  image:
+    repository: grafana/loki
+    tag: 3.6
+  service:
+    type: ClusterIP
+    port: 3100
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 500m
+  persistence:
+    enabled: true
+    size: 20Gi
+
+# ══════════════════════════════════════════════════════════════════════════
+# 可观测性 — Promtail (日志采集)
+# ══════════════════════════════════════════════════════════════════════════
+promtail:
+  enabled: true
+  image:
+    repository: grafana/promtail
+    tag: 3.6
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+    limits:
+      memory: 128Mi
+      cpu: 250m
+
+# ══════════════════════════════════════════════════════════════════════════
+# Ingress
+# ══════════════════════════════════════════════════════════════════════════
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+  hosts:
+    - host: costcontrol.cc
+      paths:
+        - path: /
+          pathType: Prefix
+          service: frontend
+          port: 80
+        - path: /api
+          pathType: Prefix
+          service: backend
+          port: 8000
+        - path: /grafana
+          pathType: Prefix
+          service: grafana
+          port: 3000
+        - path: /ws
+          pathType: Prefix
+          service: backend
+          port: 8000
+  tls:
+    - secretName: cost-control-tls
+      hosts:
+        - costcontrol.cc
+
+# ══════════════════════════════════════════════════════════════════════════
+# RBAC & ServiceAccount
+# ══════════════════════════════════════════════════════════════════════════
+serviceAccount:
+  create: true
+  name: cost-control-sa
+
+rbac:
+  create: true
+
+# ══════════════════════════════════════════════════════════════════════════
+# Pod 安全策略
+# ══════════════════════════════════════════════════════════════════════════
+podSecurityContext:
+  fsGroup: 1000
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# ══════════════════════════════════════════════════════════════════════════
+# 自动扩缩容 (HPA)
+# ══════════════════════════════════════════════════════════════════════════
+autoscaling:
+  enabled: false
+  backend:
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 80
+
+# ══════════════════════════════════════════════════════════════════════════
+# Pod 反亲和性
+# ══════════════════════════════════════════════════════════════════════════
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - cost-control
+          topologyKey: kubernetes.io/hostname
+
+nodeSelector: {}
+tolerations: []

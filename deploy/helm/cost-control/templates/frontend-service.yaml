@@ -1,0 +1,25 @@
+
+{{- if .Values.frontend.enabled }}
+{{- /*
+  Frontend Service — ClusterIP 暴露 React/Nginx 前端
+*/ -}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cost-control.fullname" . }}-frontend
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  type: {{ .Values.frontend.service.type }}
+  ports:
+    - port: {{ .Values.frontend.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "cost-control.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+{{- end }}

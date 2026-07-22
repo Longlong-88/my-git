@@ -1,0 +1,134 @@
+
+{{- if .Values.prometheus.enabled }}
+{{- /*
+  Prometheus Deployment — 指标采集与告警评估
+  特性: 挂载配置和规则 ConfigMap, 持久化 TSDB, 安全上下文
+*/ -}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cost-control.fullname" . }}-prometheus
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "cost-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: prometheus
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "cost-control.labels" . | nindent 8 }}
+        app.kubernetes.io/component: prometheus
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name | default (include "cost-control.fullname" .) }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      containers:
+        - name: prometheus
+          image: {{ printf "%s%s:%s" (ternary (printf "%s/" .Values.global.imageRegistry) "" (ne .Values.global.imageRegistry "")) .Values.prometheus.image.repository .Values.prometheus.image.tag }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time={{ .Values.prometheus.config.retentionTime | default "30d" }}
+            - --storage.tsdb.retention.size={{ .Values.prometheus.config.retentionSize | default "5GB" }}
+            - --web.console.libraries=/usr/share/prometheus/console_libraries
+            - --web.console.templates=/usr/share/prometheus/consoles
+            - --web.enable-lifecycle
+            - --web.enable-admin-api
+
+          # ── 健康探针 ─────────────────────────────────────────────────────────
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: {{ .Values.prometheus.service.port }}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: {{ .Values.prometheus.service.port }}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: {{ .Values.prometheus.service.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+
+          # ── 端口 ─────────────────────────────────────────────────────────────
+          ports:
+            - name: http
+              containerPort: {{ .Values.prometheus.service.port }}
+              protocol: TCP
+
+          # ── 资源限制 ─────────────────────────────────────────────────────────
+          {{- with .Values.prometheus.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          # ── 卷挂载 ───────────────────────────────────────────────────────────
+          volumeMounts:
+            - name: prometheus-config
+              mountPath: /etc/prometheus/prometheus.yml
+              subPath: prometheus.yml
+              readOnly: true
+            - name: prometheus-config
+              mountPath: /etc/prometheus/rules
+              readOnly: true
+            {{- if .Values.prometheus.persistence.enabled }}
+            - name: prometheus-data
+              mountPath: /prometheus
+            {{- end }}
+
+      # ── 卷定义 ───────────────────────────────────────────────────────────────
+      volumes:
+        - name: prometheus-config
+          configMap:
+            name: {{ include "cost-control.fullname" . }}-prometheus-config
+        {{- if .Values.prometheus.persistence.enabled }}
+        - name: prometheus-data
+          persistentVolumeClaim:
+            claimName: {{ include "cost-control.fullname" . }}-prometheus
+        {{- end }}
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

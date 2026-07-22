@@ -1,0 +1,219 @@
+
+{{- if .Values.promtail.enabled }}
+{{- /*
+  Promtail DaemonSet — 日志采集代理
+  从每个节点的容器日志和 Pod 日志中收集, 推送到 Loki
+  特性: 节点级日志发现, 多路径采集, 自动标签注入
+*/ -}}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "cost-control.fullname" . }}-promtail
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: promtail
+spec:
+  selector:
+    matchLabels:
+      {{- include "cost-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: promtail
+  template:
+    metadata:
+      labels:
+        {{- include "cost-control.labels" . | nindent 8 }}
+        app.kubernetes.io/component: promtail
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name | default (include "cost-control.fullname" .) }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      containers:
+        - name: promtail
+          image: {{ printf "%s%s:%s" (ternary (printf "%s/" .Values.global.imageRegistry) "" (ne .Values.global.imageRegistry "")) .Values.promtail.image.repository .Values.promtail.image.tag }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          securityContext:
+            privileged: false
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          args:
+            - -config.file=/etc/promtail/promtail-config.yaml
+            - -client.url=http://{{ include "cost-control.fullname" . }}-loki:{{ .Values.loki.service.port }}/loki/api/v1/push
+
+          # ── 健康探针 ─────────────────────────────────────────────────────────
+          livenessProbe:
+            httpGet:
+              path: /ready
+              port: 9080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 9080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          # ── 端口 ─────────────────────────────────────────────────────────────
+          ports:
+            - name: http-metrics
+              containerPort: 9080
+              protocol: TCP
+
+          # ── 资源限制 ─────────────────────────────────────────────────────────
+          {{- with .Values.promtail.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          # ── 卷挂载 (读取宿主机日志) ──────────────────────────────────────────
+          volumeMounts:
+            - name: promtail-config
+              mountPath: /etc/promtail/promtail-config.yaml
+              subPath: promtail-config.yaml
+              readOnly: true
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+            - name: varlibdockercontainers
+              mountPath: /var/lib/docker/containers
+              readOnly: true
+            - name: podlogs
+              mountPath: /var/log/pods
+              readOnly: true
+            - name: runlog
+              mountPath: /run/log
+              readOnly: true
+
+      # ── 容忍所有节点 ─────────────────────────────────────────────────────────
+      tolerations:
+        - effect: NoSchedule
+          operator: Exists
+        - effect: NoExecute
+          operator: Exists
+        - key: node.kubernetes.io/disk-pressure
+          operator: Exists
+          effect: NoSchedule
+
+      # ── 卷定义 ───────────────────────────────────────────────────────────────
+      volumes:
+        - name: promtail-config
+          configMap:
+            name: {{ include "cost-control.fullname" . }}-promtail-config
+        - name: varlog
+          hostPath:
+            path: /var/log
+        - name: varlibdockercontainers
+          hostPath:
+            path: /var/lib/docker/containers
+        - name: podlogs
+          hostPath:
+            path: /var/log/pods
+        - name: runlog
+          hostPath:
+            path: /run/log
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+---
+{{- /*
+  Promtail ConfigMap — 日志采集配置
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cost-control.fullname" . }}-promtail-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: promtail
+data:
+  promtail-config.yaml: |
+    # AI Cost Control Expert — Promtail 配置 (由 Helm 生成)
+    server:
+      http_listen_port: 9080
+      grpc_listen_port: 0
+      log_level: info
+
+    clients:
+      - url: http://{{ include "cost-control.fullname" . }}-loki:{{ .Values.loki.service.port }}/loki/api/v1/push
+        batchwait: 1s
+        batchsize: 1048576
+        timeout: 10s
+        backoff_config:
+          min_period: 500ms
+          max_period: 5m
+          max_retries: 10
+
+    positions:
+      filename: /tmp/positions.yaml
+
+    target_config:
+      sync_period: 10s
+
+    scrape_configs:
+      # ── 系统日志 ──────────────────────────────────────────────────────────
+      - job_name: system
+        static_configs:
+          - targets:
+              - localhost
+            labels:
+              job: varlogs
+              __path__: /var/log/*.log
+
+      # ── Pod 日志 (成本控制应用) ────────────────────────────────────────────
+      - job_name: cost-control-pods
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            regex: cost-control
+            action: keep
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_container_name]
+            target_label: container
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+            target_label: component
+          - action: replace
+            replacement: /var/log/pods/$1/*.log
+            separator: /
+            source_labels:
+              - __meta_kubernetes_pod_uid
+              - __meta_kubernetes_pod_container_name
+            target_label: __path__
+
+      # ── Docker 容器日志 (兼容性) ───────────────────────────────────────────
+      - job_name: docker-containers
+        docker_sd_configs:
+          - host: unix:///var/run/docker.sock
+            refresh_interval: 30s
+        relabel_configs:
+          - source_labels: [__meta_docker_container_label_app]
+            regex: cost-control
+            action: keep
+          - source_labels: [__meta_docker_container_name]
+            target_label: container
+          - source_labels: [__meta_docker_container_label_app_kubernetes_io_component]
+            target_label: component
+{{- end }}

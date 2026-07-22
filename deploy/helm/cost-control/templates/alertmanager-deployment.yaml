@@ -1,0 +1,245 @@
+
+{{- if .Values.alertmanager.enabled }}
+{{- /*
+  AlertManager Deployment — 告警路由与通知分发
+  特性: Slack + Email 通知渠道, 告警分组/抑制/静默, 持久化静默记录
+*/ -}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cost-control.fullname" . }}-alertmanager
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: alertmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "cost-control.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: alertmanager
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "cost-control.labels" . | nindent 8 }}
+        app.kubernetes.io/component: alertmanager
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name | default (include "cost-control.fullname" .) }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      containers:
+        - name: alertmanager
+          image: {{ printf "%s%s:%s" (ternary (printf "%s/" .Values.global.imageRegistry) "" (ne .Values.global.imageRegistry "")) .Values.alertmanager.image.repository .Values.alertmanager.image.tag }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --cluster.listen-address=
+            - --web.external-url={{ .Values.grafana.env.rootUrl | default "https://costcontrol.cc" }}/alertmanager
+            {{- if .Values.alertmanager.persistence.enabled }}
+            - --storage.path=/alertmanager
+            {{- end }}
+
+          # ── 健康探针 ─────────────────────────────────────────────────────────
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: {{ .Values.alertmanager.service.port }}
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: {{ .Values.alertmanager.service.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: {{ .Values.alertmanager.service.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 30
+
+          # ── 端口 ─────────────────────────────────────────────────────────────
+          ports:
+            - name: http
+              containerPort: {{ .Values.alertmanager.service.port }}
+              protocol: TCP
+
+          # ── 资源限制 ─────────────────────────────────────────────────────────
+          {{- with .Values.alertmanager.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          # ── 卷挂载 ───────────────────────────────────────────────────────────
+          volumeMounts:
+            - name: alertmanager-config
+              mountPath: /etc/alertmanager/alertmanager.yml
+              subPath: alertmanager.yml
+              readOnly: true
+            {{- if .Values.alertmanager.persistence.enabled }}
+            - name: alertmanager-data
+              mountPath: /alertmanager
+            {{- end }}
+
+          # ── 就绪后钩子: 验证配置已加载 ───────────────────────────────────────
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep 5 && wget -q -O- http://localhost:{{ .Values.alertmanager.service.port }}/-/ready || true
+
+      # ── 卷定义 ───────────────────────────────────────────────────────────────
+      volumes:
+        - name: alertmanager-config
+          configMap:
+            name: {{ include "cost-control.fullname" . }}-alertmanager-config
+        {{- if .Values.alertmanager.persistence.enabled }}
+        - name: alertmanager-data
+          persistentVolumeClaim:
+            claimName: {{ include "cost-control.fullname" . }}-alertmanager
+        {{- end }}
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+---
+{{- /*
+  AlertManager ConfigMap — 告警路由配置
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cost-control.fullname" . }}-alertmanager-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: alertmanager
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: {{ .Values.alertmanager.config.resolveTimeout | default "5m" }}
+      slack_api_url: "https://hooks.slack.com/services/REPLACE_ME"
+      smtp_from: "alertmanager@costcontrol.cc"
+      smtp_smarthost: {{ .Values.alertmanager.config.smtpHost | default "smtp.example.com:587" | quote }}
+      smtp_auth_username: "alertmanager@costcontrol.cc"
+      smtp_require_tls: true
+
+    route:
+      group_by: ["alertname", "severity"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      receiver: "null-receiver"
+
+      routes:
+        - match:
+            severity: critical
+          group_by: ["alertname", "severity"]
+          group_wait: 10s
+          group_interval: 5m
+          repeat_interval: 1h
+          receiver: "slack-critical"
+          continue: true
+
+        - match:
+            severity: warning
+          group_by: ["alertname", "category"]
+          group_wait: 30s
+          group_interval: 10m
+          repeat_interval: 4h
+          receiver: "slack-warning"
+
+        - match:
+            severity: info
+          group_by: ["alertname"]
+          group_interval: 15m
+          repeat_interval: 12h
+          receiver: "slack-info"
+
+    inhibit_rules:
+      - source_match:
+          alertname: ApiInstanceDown
+        target_match_re:
+          alertname: "ApiHighErrorRate|ApiHighLatency|ContainerMemoryHigh"
+        equal: ["instance"]
+
+      - source_match:
+          severity: critical
+        target_match:
+          severity: warning
+        equal: ["category"]
+
+    receivers:
+      - name: "slack-critical"
+        slack_configs:
+          - channel: {{ .Values.alertmanager.config.slackChannelCritical | default "#alerts-critical" | quote }}
+            title: '{{ "{{" }} if eq .Status "firing" {{ "}}" }}🚨{{ "{{" }} else {{ "}}" }}✅{{ "{{" }} end {{ "}}" }} [{{ "{{" }} .CommonLabels.severity | toUpper {{ "}}" }}] {{ "{{" }} .CommonLabels.alertname {{ "}}" }}'
+            text: |
+              *告警:* {{ "{{" }} .CommonAnnotations.summary {{ "}}" }}
+              *详情:* {{ "{{" }} .CommonAnnotations.description {{ "}}" }}
+              *严重级别:* {{ "{{" }} .CommonLabels.severity | toUpper {{ "}}" }}
+              *触发时间:* {{ "{{" }} .StartsAt.Format "2006-01-02 15:04:05 UTC" {{ "}}" }}
+            color: '{{ "{{" }} if eq .Status "firing" {{ "}}" }}#FF4444{{ "{{" }} else {{ "}}" }}#36A64F{{ "{{" }} end {{ "}}" }}'
+            send_resolved: true
+
+      - name: "slack-warning"
+        slack_configs:
+          - channel: {{ .Values.alertmanager.config.slackChannelWarning | default "#alerts-warning" | quote }}
+            title: '{{ "{{" }} if eq .Status "firing" {{ "}}" }}⚠️{{ "{{" }} else {{ "}}" }}✅{{ "{{" }} end {{ "}}" }} [{{ "{{" }} .CommonLabels.severity | toUpper {{ "}}" }}] {{ "{{" }} .CommonLabels.alertname {{ "}}" }}'
+            text: |
+              *告警:* {{ "{{" }} .CommonAnnotations.summary {{ "}}" }}
+              *详情:* {{ "{{" }} .CommonAnnotations.description {{ "}}" }}
+              *触发时间:* {{ "{{" }} .StartsAt.Format "2006-01-02 15:04:05 UTC" {{ "}}" }}
+            color: '{{ "{{" }} if eq .Status "firing" {{ "}}" }}#FFA500{{ "{{" }} else {{ "}}" }}#36A64F{{ "{{" }} end {{ "}}" }}'
+            send_resolved: true
+
+      - name: "slack-info"
+        slack_configs:
+          - channel: "#alerts-info"
+            title: 'ℹ️ [INFO] {{ "{{" }} .CommonLabels.alertname {{ "}}" }}'
+            text: |
+              *告警:* {{ "{{" }} .CommonAnnotations.summary {{ "}}" }}
+              *详情:* {{ "{{" }} .CommonAnnotations.description {{ "}}" }}
+              *触发时间:* {{ "{{" }} .StartsAt.Format "2006-01-02 15:04:05 UTC" {{ "}}" }}
+            color: "#439FE0"
+            send_resolved: false
+
+      - name: "null-receiver"
+
+    templates: []
+{{- end }}

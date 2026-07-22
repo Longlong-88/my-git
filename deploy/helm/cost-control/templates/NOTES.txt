@@ -1,0 +1,107 @@
+
+================================================================================
+  AI Cost Control Expert — 部署完成!
+  Chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+  Release: {{ .Release.Name }}
+  Namespace: {{ .Release.Namespace }}
+================================================================================
+
+🎉 恭喜! AI Cost Control Expert 已成功部署到 Kubernetes 集群。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 快速状态检查
+────────────────────────────────────────────────────────────────────────────────
+  helm status {{ .Release.Name }} -n {{ .Release.Namespace }}
+  kubectl get pods -n {{ .Release.Namespace }} -l app=cost-control
+  kubectl get svc -n {{ .Release.Namespace }} -l app=cost-control
+  kubectl get ingress -n {{ .Release.Namespace }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🌐 访问应用
+────────────────────────────────────────────────────────────────────────────────
+{{- if .Values.ingress.enabled }}
+  应用入口: https://{{ index .Values.ingress.hosts 0 "host" }}
+  API 端点: https://{{ index .Values.ingress.hosts 0 "host" }}/api/v1
+  API 文档: https://{{ index .Values.ingress.hosts 0 "host" }}/api/docs
+  Grafana:  https://{{ index .Values.ingress.hosts 0 "host" }}/grafana
+{{- else }}
+  通过端口转发访问:
+    kubectl port-forward svc/{{ include "cost-control.fullname" . }}-nginx 8080:80 -n {{ .Release.Namespace }}
+    然后打开: http://localhost:8080
+
+  API 端口转发:
+    kubectl port-forward svc/{{ include "cost-control.fullname" . }}-backend 8000:8000 -n {{ .Release.Namespace }}
+    然后打开: http://localhost:8000/api/docs
+{{- end }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📊 可观测性组件
+────────────────────────────────────────────────────────────────────────────────
+{{- if .Values.grafana.enabled }}
+  Grafana 仪表盘:
+    {{- if .Values.ingress.enabled }}
+    URL: https://{{ index .Values.ingress.hosts 0 "host" }}/grafana
+    {{- else }}
+    kubectl port-forward svc/{{ include "cost-control.fullname" . }}-grafana 3000:3000 -n {{ .Release.Namespace }}
+    http://localhost:3000
+    {{- end }}
+    管理员用户: {{ .Values.grafana.env.adminUser }}
+    管理员密码: {{ .Values.grafana.env.adminPassword }}
+    ⚠️  请在生产环境中立即修改默认管理员密码!
+{{- end }}
+
+{{- if .Values.prometheus.enabled }}
+  Prometheus:
+    kubectl port-forward svc/{{ include "cost-control.fullname" . }}-prometheus 9090:9090 -n {{ .Release.Namespace }}
+    http://localhost:9090
+{{- end }}
+
+{{- if .Values.alertmanager.enabled }}
+  AlertManager:
+    kubectl port-forward svc/{{ include "cost-control.fullname" . }}-alertmanager 9093:9093 -n {{ .Release.Namespace }}
+    http://localhost:9093
+{{- end }}
+
+{{- if .Values.loki.enabled }}
+  Loki (日志聚合):
+    kubectl port-forward svc/{{ include "cost-control.fullname" . }}-loki 3100:3100 -n {{ .Release.Namespace }}
+    http://localhost:3100
+{{- end }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔑 获取管理员密码
+────────────────────────────────────────────────────────────────────────────────
+  # Grafana
+  kubectl get secret {{ include "cost-control.fullname" . }}-grafana -o jsonpath="{.data.admin-password}" -n {{ .Release.Namespace }} | base64 -d; echo
+
+  # 后端密钥
+  kubectl get secret {{ include "cost-control.fullname" . }}-secrets -n {{ .Release.Namespace }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔄 升级与维护
+────────────────────────────────────────────────────────────────────────────────
+  # 升级 Chart
+  helm upgrade {{ .Release.Name }} . -f values-prod.yaml -n {{ .Release.Namespace }}
+
+  # 回滚到上一版本
+  helm rollback {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+  # 查看发布历史
+  helm history {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+  # 卸载
+  helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📖 更多信息
+────────────────────────────────────────────────────────────────────────────────
+  项目文档: https://github.com/burton/AI-Cost-Control-Expert
+  支持邮箱: support@costcontrol.cc
+
+================================================================================

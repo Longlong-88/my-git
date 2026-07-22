@@ -1,0 +1,12 @@
+
+{{- /*
+  命名空间资源 — 当使用 helm install --create-namespace 或手动创建时使用
+  通常 Kubernetes 会自动创建命名空间，此资源用于显式声明和标签管理
+*/ -}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: namespace

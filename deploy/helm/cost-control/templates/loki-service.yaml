@@ -1,0 +1,29 @@
+
+{{- if .Values.loki.enabled }}
+{{- /*
+  Loki Service — ClusterIP 暴露日志写入和查询端点
+*/ -}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cost-control.fullname" . }}-loki
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: loki
+spec:
+  type: {{ .Values.loki.service.type }}
+  ports:
+    - port: {{ .Values.loki.service.port }}
+      targetPort: http-metrics
+      protocol: TCP
+      name: http-metrics
+    - port: 9095
+      targetPort: grpc
+      protocol: TCP
+      name: grpc
+  selector:
+    {{- include "cost-control.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: loki
+{{- end }}

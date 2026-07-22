@@ -1,0 +1,36 @@
+
+{{- if .Values.nginx.enabled }}
+{{- /*
+  Nginx Service — LoadBalancer 暴露反向代理
+  端口 80 (HTTP) 和 443 (HTTPS, 如启用 TLS)
+*/ -}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cost-control.fullname" . }}-nginx
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nginx
+{{- with .Values.nginx.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+spec:
+  type: {{ .Values.nginx.service.type }}
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+    {{- if .Values.nginx.tls.enabled }}
+    - port: 443
+      targetPort: https
+      protocol: TCP
+      name: https
+    {{- end }}
+  selector:
+    {{- include "cost-control.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: nginx
+{{- end }}

@@ -1,0 +1,25 @@
+
+{{- if .Values.alertmanager.enabled }}
+{{- /*
+  AlertManager Service — ClusterIP 暴露告警管理 UI 和 API
+*/ -}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cost-control.fullname" . }}-alertmanager
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cost-control.labels" . | nindent 4 }}
+    app.kubernetes.io/component: alertmanager
+spec:
+  type: {{ .Values.alertmanager.service.type }}
+  ports:
+    - port: {{ .Values.alertmanager.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "cost-control.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: alertmanager
+{{- end }}

@@ -1,0 +1,34 @@
+apiVersion: v2
+name: cost-control
+description: AI Cost Control Expert — 全栈 AI 成本管理平台 (Helm Chart)
+type: application
+version: 2.0.0
+appVersion: "2.0.0"
+kubeVersion: ">=1.28.0"
+
+keywords:
+  - ai
+  - cost-control
+  - llm
+  - monitoring
+  - finops
+
+home: https://costcontrol.cc
+sources:
+  - https://github.com/burton/cost-control
+maintainers:
+  - name: burton
+    email: ops@costcontrol.cc
+    url: https://costcontrol.cc
+
+dependencies: []
+# 如使用外部 PostgreSQL:
+# - name: postgresql
+#   version: "15.x"
+#   repository: "https://charts.bitnami.com/bitnami"
+#   condition: postgresql.enabled
+# 如使用外部 Redis:
+# - name: redis
+#   version: "19.x"
+#   repository: "https://charts.bitnami.com/bitnami"
+#   condition: redis.enabled
