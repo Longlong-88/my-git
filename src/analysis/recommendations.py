@@ -39,7 +39,10 @@ def generate_recommendations(db: Database) -> list[dict]:
             "priority": severity,
             "category": _rule_category(f["rule_name"]),
             "title": title,
+            "title_key": f["rule_name"],
             "description": description,
+            "pattern_key": f.get("pattern_key", ""),
+            "pattern_params": f.get("pattern_params", {}),
             "potential_savings": savings,
             "actionable": savings > 0,
             "session_id": f["session_id"],
@@ -51,9 +54,17 @@ def generate_recommendations(db: Database) -> list[dict]:
         recs.append({
             "priority": "high",
             "category": "cost_spike",
-            "title": "Unusual Cost Spike",
-            "description": f"Session {a['session_id'][:12]}... cost {a['value']:.6f} RMB "
-                           f"({a['score']:.1f}σ above mean of {a['mean']:.6f})",
+            "title": "异常费用峰值",
+            "title_key": "anomaly_cost_spike",
+            "description": f"会话 {a['session_id'][:12]}... 费用 {a['value']:.6f} 元 "
+                           f"（{a['score']:.1f}σ，均值 {a['mean']:.6f} 元）",
+            "pattern_key": "anomaly_cost_spike_desc",
+            "pattern_params": {
+                "session_id": a["session_id"][:12],
+                "value": round(a["value"], 6),
+                "score": round(a["score"], 1),
+                "mean": round(a["mean"], 6),
+            },
             "potential_savings": round(a["value"] - a["mean"], 6),
             "actionable": True,
             "session_id": a["session_id"],
@@ -63,9 +74,17 @@ def generate_recommendations(db: Database) -> list[dict]:
         recs.append({
             "priority": "medium",
             "category": "prompt_optimization",
-            "title": "Unusual Token Volume",
-            "description": f"Session {a['session_id'][:12]}... used {a['value']:,} tokens "
-                           f"({a['score']:.1f}σ above mean of {a['mean']:,.0f})",
+            "title": "异常 Token 用量",
+            "title_key": "anomaly_token_spike",
+            "description": f"会话 {a['session_id'][:12]}... 使用了 {a['value']:,} tokens "
+                           f"（{a['score']:.1f}σ，均值 {a['mean']:,.0f}）",
+            "pattern_key": "anomaly_token_spike_desc",
+            "pattern_params": {
+                "session_id": a["session_id"][:12],
+                "value": a["value"],
+                "score": round(a["score"], 1),
+                "mean": a["mean"],
+            },
             "potential_savings": round(a.get("cost_rmb", 0) * 0.3, 6),
             "actionable": True,
             "session_id": a["session_id"],
@@ -74,13 +93,20 @@ def generate_recommendations(db: Database) -> list[dict]:
     # Trend-based recommendations
     trend = analyze_cost_trend(db)
     if trend.get("direction") == "increasing" and trend.get("daily_slope_rmb", 0) > 0.005:
+        daily_slope = trend["daily_slope_rmb"]
         recs.append({
             "priority": "medium",
             "category": "cost_spike",
-            "title": "Costs Trending Upward",
-            "description": f"Daily cost increasing at {trend['daily_slope_rmb']:.6f} RMB/day. "
-                           f"Projected {trend['daily_slope_rmb'] * 30:.4f} RMB/month increase.",
-            "potential_savings": round(trend["daily_slope_rmb"] * 30 * 0.5, 6),
+            "title": "费用呈上升趋势",
+            "title_key": "trend_increasing",
+            "description": f"每日费用以 {daily_slope:.6f} 元/天的速度增长。"
+                           f"预计每月增加 {daily_slope * 30:.4f} 元。",
+            "pattern_key": "trend_increasing_desc",
+            "pattern_params": {
+                "daily_slope": round(daily_slope, 6),
+                "monthly_increase": round(daily_slope * 30, 4),
+            },
+            "potential_savings": round(daily_slope * 30 * 0.5, 6),
             "actionable": True,
             "session_id": None,
         })
@@ -90,10 +116,18 @@ def generate_recommendations(db: Database) -> list[dict]:
         recs.append({
             "priority": "medium",
             "category": "cache_optimization",
-            "title": "Significant Optimization Potential",
-            "description": f"{savings['savings_rate']:.1%} of spend could be saved "
-                           f"({savings['total_potential_savings_rmb']:.4f} RMB). "
-                           f"Currently only {savings['total_applied_savings_rmb']:.4f} RMB applied.",
+            "title": "存在显著优化空间",
+            "title_key": "savings_potential",
+            "description": f"当前 {savings['savings_rate']:.1%} 的支出可被节省 "
+                           f"（共 {savings['total_potential_savings_rmb']:.4f} 元），"
+                           f"目前仅应用了 {savings['total_applied_savings_rmb']:.4f} 元。",
+            "pattern_key": "savings_potential_desc",
+            "pattern_params": {
+                "savings_rate": round(savings["savings_rate"], 3),
+                "savings_rate_pct": f"{savings['savings_rate']:.1%}",
+                "total_potential": round(savings["total_potential_savings_rmb"], 4),
+                "total_applied": round(savings["total_applied_savings_rmb"], 4),
+            },
             "potential_savings": savings["total_potential_savings_rmb"],
             "actionable": savings["total_potential_savings_rmb"] > 0,
             "session_id": None,
@@ -102,11 +136,6 @@ def generate_recommendations(db: Database) -> list[dict]:
     recs.sort(key=lambda r: (SEVERITY_ORDER.get(r["priority"], 99),
                               -r["potential_savings"]))
     return recs
-
-
-def get_top_recommendations(db: Database, n: int = 5) -> list[dict]:
-    """Return the top N recommendations by priority + savings."""
-    return generate_recommendations(db)[:n]
 
 
 def get_savings_potential(db: Database) -> dict:
@@ -134,17 +163,8 @@ def _finding_severity(db, rule_id):
 
 
 def _rule_title(rule_name):
-    titles = {
-        "R1_OverlongPrompts": "Split Long Prompts",
-        "R2_ProModelForSimpleTasks": "Use Cheaper Model for Simple Tasks",
-        "R3_CacheMissPattern": "Improve Cache Hit Rate",
-        "R4_ToolOveruse": "Reduce Tool Overuse",
-        "R5_ReadOnlySessionWaste": "Use Local Model for Read-Only Sessions",
-        "R6_RepetitionDetection": "Script Repeated Operations",
-        "R7_LargeContextRetention": "Compact Context Window",
-        "R8_OffPeakUsage": "Schedule During Business Hours",
-    }
-    return titles.get(rule_name, rule_name)
+    """Return a fallback title from rule name. Frontend should use title_key for i18n."""
+    return rule_name
 
 
 def _rule_category(rule_name):

@@ -52,6 +52,8 @@ def _evaluate_sql_rule(db: Database, rule: dict[str, Any], condition_sql: str, t
             "rule_name": rule["rule_name"],
             "session_id": session_id,
             "detected_pattern": _describe_sql_violation(rule, row, threshold),
+            "pattern_key": _sql_pattern_key(rule),
+            "pattern_params": _sql_pattern_params(rule, dict(row), threshold),
             "affected_tokens": affected,
             "potential_savings_rmb": _estimate_savings(rule, affected, threshold),
         })
@@ -94,7 +96,9 @@ def _eval_pro_for_simple_tasks(db: Database, rule: dict[str, Any]) -> list[dict[
             "rule_id": rule["id"],
             "rule_name": rule["rule_name"],
             "session_id": row["session_id"],
-            "detected_pattern": f"Pro used for {row['tool_calls_count']} tool calls — likely simple task (阈值: ≤3 tools)",
+            "detected_pattern": f"Pro 模型用于 {row['tool_calls_count']} 次工具调用 — 可能为简单任务（阈值: ≤3 次工具调用）",
+            "pattern_key": "pro_model_simple_task",
+            "pattern_params": {"tool_calls_count": row["tool_calls_count"], "threshold": 3},
             "affected_tokens": affected,
             "potential_savings_rmb": round(savings, 6),
         })
@@ -119,7 +123,9 @@ def _eval_cache_miss(db: Database, rule: dict[str, Any]) -> list[dict[str, Any]]
             "rule_id": rule["id"],
             "rule_name": rule["rule_name"],
             "session_id": row["session_id"],
-            "detected_pattern": f"Cache hit ratio only {ratio:.2%} (threshold: {rule['threshold']:.0%})",
+            "detected_pattern": f"缓存命中率仅 {ratio:.2%}（阈值: {rule['threshold']:.0%}）",
+            "pattern_key": "cache_miss_low",
+            "pattern_params": {"ratio": round(ratio, 4), "ratio_pct": f"{ratio:.2%}", "threshold_pct": f"{rule['threshold']:.0%}"},
             "affected_tokens": affected,
             "potential_savings_rmb": round(savings_est, 6),
         })
@@ -147,7 +153,9 @@ def _eval_read_only_waste(db: Database, rule: dict[str, Any]) -> list[dict[str, 
             "rule_id": rule["id"],
             "rule_name": rule["rule_name"],
             "session_id": row["session_id"],
-            "detected_pattern": f"Read-only session using {row['model']} — could use local model",
+            "detected_pattern": f"只读会话使用了 {row['model']} — 可切换为本地模型",
+            "pattern_key": "read_only_session_waste",
+            "pattern_params": {"model": row["model"]},
             "affected_tokens": affected,
             "potential_savings_rmb": round(savings, 6),
         })
@@ -180,7 +188,9 @@ def _eval_repetition(db: Database, rule: dict[str, Any]) -> list[dict[str, Any]]
             "rule_id": rule["id"],
             "rule_name": rule["rule_name"],
             "session_id": session_id,
-            "detected_pattern": f"'{row['tool_name']}' called {row['cnt']} times — repeated pattern",
+            "detected_pattern": f"'{row['tool_name']}' 被调用了 {row['cnt']} 次 — 存在重复模式",
+            "pattern_key": "repetition_detected",
+            "pattern_params": {"tool_name": row["tool_name"], "count": row["cnt"]},
             "affected_tokens": affected,
             "potential_savings_rmb": round(savings_est, 6),
         })
@@ -207,7 +217,9 @@ def _eval_off_peak(db: Database, rule: dict[str, Any]) -> list[dict[str, Any]]:
             "rule_id": rule["id"],
             "rule_name": rule["rule_name"],
             "session_id": row["id"],
-            "detected_pattern": f"Session started at {dt.strftime('%H:%M')} outside business hours (9:00-18:00)",
+            "detected_pattern": f"会话开始于 {dt.strftime('%H:%M')}，不在业务时段内（9:00-18:00）",
+            "pattern_key": "off_peak_session",
+            "pattern_params": {"time_str": dt.strftime("%H:%M")},
             "affected_tokens": 0,
             "potential_savings_rmb": 0.0,
         })
@@ -215,58 +227,115 @@ def _eval_off_peak(db: Database, rule: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _describe_sql_violation(rule, row, threshold):
-    """Generate a human-readable description for SQL-based rule violations."""
+    """为基于 SQL 的规则违规生成人类可读的描述。"""
     rule_name = rule.get("rule_name", "")
     row_keys = row.keys()
     tokens = row["input_tokens"] if "input_tokens" in row_keys else 0
     count = row["tool_calls_count"] if "tool_calls_count" in row_keys else 0
     if "OverlongPrompts" in rule_name:
-        return f"Input tokens ({tokens}) exceeded {int(threshold)} threshold"
+        return f"输入 Token 数（{tokens}）超过 {int(threshold)} 阈值"
     elif "LargeContext" in rule_name:
-        return f"Context size ({tokens}) exceeded {int(threshold)} tokens — run /compact"
+        return f"上下文大小（{tokens}）超过 {int(threshold)} tokens — 请运行 /compact"
     elif "ToolOveruse" in rule_name:
-        return f"Tool calls ({count}) exceeded {int(threshold)} threshold"
-    # Custom rules: use the suggestion text as the pattern description
+        return f"工具调用次数（{count}）超过 {int(threshold)} 阈值"
+    # 自定义规则：使用建议文本作为模式描述
     suggestion = rule.get("suggestion", "")
     if suggestion:
         return suggestion
-    return f"Threshold exceeded ({int(threshold)})"
+    return f"超过阈值（{int(threshold)}）"
 
 
 def _estimate_savings(rule, affected_tokens, threshold=0.0):
-    """Estimate potential savings for SQL-detected violations."""
+    """Estimate potential savings for SQL-detected violations.
+
+    使用保守的 API 均价 ¥1.0/1K tokens（含折扣后的 deepseek-v4 系列均价）。
+    savings = affected_tokens * savings_ratio * price_per_1k / 1000
+    """
+    AVG_PRICE_PER_1K = 1.0  # RMB，deepseek-v4 系列折扣后均价
     rule_name = rule.get("rule_name", "")
     if "OverlongPrompts" in rule_name or "LargeContext" in rule_name:
-        return round(affected_tokens * 0.5 * 0.002 / 1000, 6)
+        savings_ratio = 0.5
     elif "ToolOveruse" in rule_name:
-        return round(affected_tokens * 0.1 * 0.002 / 1000, 6)
-    # Generic: 20% of affected tokens at API rate
-    return round(affected_tokens * 0.2 * 0.002 / 1000, 6)
+        savings_ratio = 0.1
+    else:
+        savings_ratio = 0.2
+    return round(affected_tokens * savings_ratio * AVG_PRICE_PER_1K / 1000, 6)
+
+
+def _sql_pattern_key(rule: dict) -> str:
+    """Return the i18n pattern key for a SQL-based rule violation."""
+    rule_name = rule.get("rule_name", "")
+    if "OverlongPrompts" in rule_name:
+        return "overlong_prompts"
+    elif "LargeContext" in rule_name:
+        return "large_context"
+    elif "ToolOveruse" in rule_name:
+        return "tool_overuse"
+    return "threshold_exceeded"
+
+
+def _sql_pattern_params(rule: dict, row: dict, threshold: float) -> dict:
+    """Return the i18n pattern params for a SQL-based rule violation."""
+    row_keys = row.keys()
+    tokens = row["input_tokens"] if "input_tokens" in row_keys else 0
+    count = row["tool_calls_count"] if "tool_calls_count" in row_keys else 0
+    return {"tokens": tokens, "count": count, "threshold": int(threshold)}
 
 
 def validate_rule_sql(condition_sql: str) -> tuple[bool, str]:
-    """Validate a condition_sql for safety and correctness.
+    """Validate a condition_sql for safety — 白名单模式。
 
-    Returns (is_valid, error_message).
+    仅允许 SELECT 语句查询预定义的安全表，禁止子查询、写操作和敏感表访问。
+
+    Returns:
+        (is_valid, error_message)
     """
     import re
 
     if not condition_sql or not condition_sql.strip():
         return False, "SQL condition cannot be empty"
 
-    stripped = condition_sql.strip().upper()
-    dangerous = ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE",
-                 "TRUNCATE", "ATTACH", "DETACH", "PRAGMA", "REPLACE",
-                 "GRANT", "REVOKE", "VACUUM", "REINDEX"]
-    for keyword in dangerous:
-        if re.search(r'\b' + keyword + r'\b', stripped):
-            return False, f"SQL must be SELECT-only; {keyword} is not allowed"
+    stripped = condition_sql.strip()
 
+    # 必须以 SELECT 开头
+    if not re.match(r'^\s*SELECT\b', stripped, re.IGNORECASE):
+        return False, "SQL must be a SELECT statement"
+
+    upper = stripped.upper()
+
+    # 禁止写操作关键字 (黑名单兜底)
+    forbidden = [
+        "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE",
+        "TRUNCATE", "ATTACH", "DETACH", "PRAGMA", "REPLACE",
+        "GRANT", "REVOKE", "VACUUM", "REINDEX",
+    ]
+    for kw in forbidden:
+        if re.search(r'\b' + kw + r'\b', upper):
+            return False, f"关键字 {kw} 不被允许, 仅允许 SELECT 查询"
+
+    # 禁止子查询 — 防止通过子查询访问敏感表
+    if re.search(r'\bSELECT\b.*\bSELECT\b', upper, re.DOTALL):
+        return False, "子查询不被允许, 仅允许单层 SELECT"
+
+    # 禁止分号 — 防止语句堆叠
+    if ";" in stripped.rstrip(";"):
+        return False, "分号不被允许"
+
+    # 白名单 — 仅允许查询以下安全表
+    allowed_tables = {"cost_summaries", "sessions", "daily_aggregates"}
+    table_pattern = r'(?:FROM|JOIN)\s+(\w+)'
+    found_tables = re.findall(table_pattern, upper)
+    if not found_tables:
+        return False, "查询必须包含 FROM 子句"
+    for table in found_tables:
+        if table not in {t.upper() for t in allowed_tables}:
+            return False, f"表 '{table}' 不在允许列表中, 仅允许: {', '.join(allowed_tables)}"
+
+    # 必须查询 session_id 列
     if "session_id" not in condition_sql.lower():
         return False, "Query must select a 'session_id' column"
 
     return True, ""
-
 
 def test_rule(db: Database, rule_data: dict, limit: int = 10) -> dict:
     """Dry-run a rule against the database and return sample findings.
@@ -317,6 +386,8 @@ def run_analysis_cycle(db: Database) -> dict:
             "rule_id": finding["rule_id"],
             "session_id": finding["session_id"],
             "detected_pattern": finding["detected_pattern"],
+            "pattern_key": finding.get("pattern_key", ""),
+            "pattern_params": finding.get("pattern_params", {}),
             "affected_tokens": finding["affected_tokens"],
             "potential_savings_rmb": finding["potential_savings_rmb"],
         })

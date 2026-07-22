@@ -54,10 +54,11 @@ class ForecastResponse(BaseModel):
 
 
 class AnomalyResult(BaseModel):
-    """A detected anomaly in cost, token, or tool-call metrics."""
+    """A detected anomaly in cost, token, tool-call, or daily metrics."""
 
-    session_id: str = Field(..., description="Session identifier where anomaly was detected")
-    metric: str = Field(..., description="cost | tokens | tool_calls")
+    session_id: str | None = Field(None, description="Session identifier for session-level anomalies")
+    date: str | None = Field(None, description="Date string for daily anomalies (YYYY-MM-DD)")
+    metric: str = Field(..., description="cost | tokens | tool_calls | daily_cost | spike_drop_pattern")
     value: float = Field(0.0, ge=0)
     score: float = Field(0.0, description="Anomaly score (z-score or equivalent)")
     mean: float = Field(0.0, ge=0, description="Baseline mean for comparison")
@@ -65,3 +66,8 @@ class AnomalyResult(BaseModel):
     severity: str = Field("moderate", description="minor | moderate | severe")
     cost_rmb: float | None = Field(None, ge=0)
     tokens: int | None = Field(None, ge=0)
+    anomaly_type: str | None = Field(None, description="session | daily | spike_pattern")
+    daily_type: str | None = Field(None, description="spike | drop | iqr_outlier")
+    spike_date: str | None = Field(None, description="Spike date for spike-drop pattern")
+    drop_date: str | None = Field(None, description="Drop date for spike-drop pattern")
+    contributors: list[dict] = Field(default_factory=list, description="Root cause contributors (project/model/cost)")

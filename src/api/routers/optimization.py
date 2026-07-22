@@ -1,4 +1,4 @@
-"""优化端点：规则 CRUD、检测日志、规则测试、自动应用和节省统计。
+"""优化端点：规则 CRUD、检测日志、规则测试、自动应用、操作执行和节省统计。
 
 所有业务逻辑（验证、种子保护、模板管理）委托给
 ``OptimizationService``，使路由处理函数保持精简。
@@ -8,14 +8,28 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
 
+from src.analysis.action_executor import (
+    _load_log_entry,
+    batch_execute,
+    execute_finding,
+    get_action_by_log,
+    get_action_history,
+    revert_action,
+)
 from src.analysis.auto_apply import auto_apply_recommendations, get_auto_apply_candidates
-from src.api.dependencies import get_db, get_optimization_service
+from src.api.dependencies import get_current_user, get_db, get_optimization_service
 from src.core.database import Database
+from src.core.permissions import require_role
 from src.core.rate_limiter import rate_limit
 from src.data.queries import get_auto_apply_summary, get_savings_by_rule_type
 from src.schemas import (
+    BatchExecuteRequest,
+    BatchExecuteResult,
+    ExecuteResult,
     MessageResponse,
+    OptimizationActionItem,
     OptimizationLogItem,
+    RevertResult,
     RuleCreate,
     RuleItem,
     RuleTemplate,
@@ -213,3 +227,96 @@ def api_mark_optimization_applied(log_id: int = Path(..., ge=1, le=2_147_483_647
     if not ok:
         raise HTTPException(status_code=404, detail=f"日志条目 {log_id} 未找到或已应用")
     return {"id": log_id, "applied": True}
+
+
+# ── 操作执行 (Action Executor) ─────────────────────────────────────────────
+
+
+@router.post("/optimization/execute/{log_id}", response_model=ExecuteResult)
+def api_execute_finding(
+    log_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    dry_run: bool = Query(False),
+    db: Database = Depends(get_db),
+    _perm: None = Depends(require_role("manager")),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    """执行单条检测日志对应的优化操作（真实系统变更）。"""
+    entry = _load_log_entry(db, log_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"日志条目 {log_id} 未找到")
+    if entry.get("was_applied") and not dry_run:
+        raise HTTPException(status_code=409, detail="该建议已执行")
+
+    result = execute_finding(db, entry, dry_run=dry_run)
+    result["log_id"] = log_id
+    result["rule_name"] = entry.get("rule_name", "")
+    return ExecuteResult(**result)
+
+
+@router.post("/optimization/execute/{log_id}/preview", response_model=ExecuteResult)
+def api_preview_execution(
+    log_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    db: Database = Depends(get_db),
+    _user=Depends(get_current_user),
+    _rate: None = Depends(rate_limit("optimization")),
+):
+    """预览单条建议的执行效果（dry-run）。"""
+    entry = _load_log_entry(db, log_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"日志条目 {log_id} 未找到")
+
+    result = execute_finding(db, entry, dry_run=True)
+    result["log_id"] = log_id
+    result["rule_name"] = entry.get("rule_name", "")
+    return ExecuteResult(**result)
+
+
+@router.post("/optimization/batch-execute", response_model=BatchExecuteResult)
+def api_batch_execute(
+    body: BatchExecuteRequest,
+    db: Database = Depends(get_db),
+    _perm: None = Depends(require_role("manager")),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    """批量执行多条检测日志的优化操作。"""
+    return batch_execute(db, body.log_ids, dry_run=body.dry_run)
+
+
+@router.get("/optimization/actions", response_model=list[OptimizationActionItem])
+def api_action_history(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Database = Depends(get_db),
+    _user=Depends(get_current_user),
+    _rate: None = Depends(rate_limit("optimization")),
+):
+    """获取优化操作历史列表。"""
+    return get_action_history(db, limit=limit, offset=offset)
+
+
+@router.get(
+    "/optimization/actions/by-log/{log_id}",
+    response_model=list[OptimizationActionItem],
+)
+def api_actions_by_log(
+    log_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    db: Database = Depends(get_db),
+    _user=Depends(get_current_user),
+    _rate: None = Depends(rate_limit("optimization")),
+):
+    """查询某条检测日志关联的所有操作。"""
+    return get_action_by_log(log_id, db)
+
+
+@router.post("/optimization/actions/{action_id}/revert", response_model=RevertResult)
+def api_revert_action(
+    action_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
+    db: Database = Depends(get_db),
+    _perm: None = Depends(require_role("manager")),
+    _rate: None = Depends(rate_limit("optimization_write")),
+):
+    """回滚一条已执行的优化操作。"""
+    result = revert_action(db, action_id)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=f"操作 {action_id} 未找到")
+    return result

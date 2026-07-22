@@ -1,6 +1,11 @@
-"""模型定价配置加载与管理。"""
+"""模型定价配置加载与管理。
+
+定价数据来自 config/pricing.yaml，变更频率极低（仅在部署新模型时更新），
+因此使用 lru_cache 避免每次调用都执行磁盘 I/O + YAML 解析。
+"""
 
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +14,13 @@ import yaml
 _CONFIG_PATH = Path(__file__).parent.parent.parent / "config" / "pricing.yaml"
 
 
+@lru_cache(maxsize=1)
 def load_pricing(config_path: str | None = None) -> dict:
+    """从 YAML 文件加载定价配置，结果缓存以消除热路径上的磁盘 I/O。
+
+    注：config_path 参数保留用于测试等需要加载非默认路径的场景；
+    当传入 None 时使用默认路径，缓存命中率最高。
+    """
     path = Path(config_path) if config_path else _CONFIG_PATH
     with open(path, encoding="utf-8") as f:
         data: dict[str, Any] = yaml.safe_load(f)

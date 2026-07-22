@@ -1,9 +1,15 @@
-"""ProjectTracking 模型 — 按项目的费用聚合。"""
+"""ProjectTracking 模型 — 按项目的费用聚合。
+
+多租户: ProjectTracking 使用 (org_id + project_name) 复合唯一约束，
+确保每个组织内的项目名唯一。
+"""
+
+from __future__ import annotations
 
 from datetime import datetime
 
 import sqlalchemy as sa
-from sqlalchemy import DateTime, Float, Integer, String, func
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.data.base import Base
@@ -11,9 +17,17 @@ from src.data.base import Base
 
 class ProjectTrackingModel(Base):
     __tablename__ = "project_tracking"
+    __table_args__ = (
+        sa.UniqueConstraint("org_id", "project_name", name="ux_project_tracking_org_name"),
+        sa.Index("idx_project_tracking_org", "org_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    project_name: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    org_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True,
+        comment="所属组织 ID"
+    )
+    project_name: Mapped[str] = mapped_column(String, nullable=False)
     project_path: Mapped[str] = mapped_column(String, nullable=False)
     first_session: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_session: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

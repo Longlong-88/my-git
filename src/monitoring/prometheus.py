@@ -144,6 +144,30 @@ try:
         "Redis 连接状态 (1=可用, 0=不可用)",
     )
 
+    # ── 缓存指标 ────────────────────────────────────────────────────────────
+
+    cost_control_cache_hits_total = Counter(
+        f"{METRICS_PREFIX}_cache_hits_total",
+        "缓存命中总数",
+        ["tier"],  # L1 / L2
+    )
+
+    cost_control_cache_misses_total = Counter(
+        f"{METRICS_PREFIX}_cache_misses_total",
+        "缓存未命中总数",
+        ["tier"],
+    )
+
+    cost_control_cache_l1_size = Gauge(
+        f"{METRICS_PREFIX}_cache_l1_size",
+        "L1 内存缓存当前条目数",
+    )
+
+    cost_control_cache_circuit_breaker_state = Gauge(
+        f"{METRICS_PREFIX}_cache_circuit_breaker_state",
+        "缓存熔断器状态 (0=CLOSED, 1=OPEN, 2=HALF_OPEN)",
+    )
+
     _METRICS_AVAILABLE = True
 except ImportError:
     _METRICS_AVAILABLE = False
@@ -161,6 +185,10 @@ except ImportError:
     cost_control_db_pool_size: Any = None  # type: ignore[no-redef]
     cost_control_db_pool_checked_out: Any = None  # type: ignore[no-redef]
     cost_control_redis_connected: Any = None  # type: ignore[no-redef]
+    cost_control_cache_hits_total: Any = None  # type: ignore[no-redef]
+    cost_control_cache_misses_total: Any = None  # type: ignore[no-redef]
+    cost_control_cache_l1_size: Any = None  # type: ignore[no-redef]
+    cost_control_cache_circuit_breaker_state: Any = None  # type: ignore[no-redef]
     REGISTRY: Any = None  # type: ignore[no-redef]
 # ── Instrumentator 全局单例 ──────────────────────────────────────────────
 

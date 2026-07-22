@@ -1,4 +1,9 @@
-"""TokenUsage 模型 — 每次请求的 Token 消耗记录。"""
+"""TokenUsage 模型 — 每次请求的 Token 消耗记录。
+
+多租户: TokenUsage 隶属于某个组织。
+"""
+
+from __future__ import annotations
 
 from datetime import datetime
 
@@ -15,9 +20,14 @@ class TokenUsageModel(Base):
         sa.Index("idx_token_usage_session", "session_id"),
         sa.Index("idx_token_usage_recorded", "recorded_at"),
         sa.Index("idx_token_usage_model", "model"),
+        sa.Index("idx_token_usage_org", "org_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    org_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True,
+        comment="所属组织 ID"
+    )
     session_id: Mapped[str] = mapped_column(
         String, ForeignKey("sessions.id"), nullable=False
     )

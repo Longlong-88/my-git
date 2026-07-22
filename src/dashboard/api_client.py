@@ -544,11 +544,11 @@ def get_savings_trend(days: int = 30) -> list[dict]:
     """GET /analysis/savings-trend?days= → cumulative savings over time."""
     return _request("GET", "/analysis/savings-trend", params={"days": days})  # type: ignore[no-any-return]
 def get_routing_stats() -> dict:
-    """GET /analysis/routing-stats → model router summary."""
-    return _request("GET", "/analysis/routing-stats")  # type: ignore[no-any-return]
+    """GET /model-router/stats → model router summary."""
+    return _request("GET", "/model-router/stats")  # type: ignore[no-any-return]
 def get_router_log(limit: int = 50) -> list[dict]:
-    """GET /analysis/router-log?limit= → raw routing decision log."""
-    return _request("GET", "/analysis/router-log", params={"limit": limit})  # type: ignore[no-any-return]
+    """GET /model-router/log?limit= → raw routing decision log."""
+    return _request("GET", "/model-router/log", params={"limit": limit})  # type: ignore[no-any-return]
 def run_analysis_cycle() -> dict:
     """POST /analysis/run-cycle → trigger full analysis cycle."""
     return _request("POST", "/analysis/run-cycle")  # type: ignore[no-any-return]

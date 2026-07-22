@@ -31,6 +31,15 @@ _DEFAULT_BASE_DIR = Path(__file__).parent.parent.parent / "config"
 _ENV_KEY = "COST_CONTROL_ENV"
 _HOT_RELOAD_KEY = "COST_CONTROL_HOT_RELOAD"
 
+# ── 已知配置段白名单（防止二进制垃圾数据被写入 YAML）──────────────────────
+_KNOWN_SECTIONS = frozenset({
+    "database", "ollama", "deepseek_api", "model_router",
+    "hooks", "optimization", "dashboard", "logging", "budgets",
+    "notifications", "advanced_analytics", "api", "cache", "auth",
+    "organizations", "scheduled_reports", "agent", "rca", "monitoring",
+    "license",  # Phase 13: License Key
+})
+
 
 class SettingsService:
     """Unified configuration access with hot-reload, versioning, and encryption.
@@ -202,18 +211,12 @@ class SettingsService:
         if result is None:
             return {"success": False, "message": f"Version {version_id} not found"}
 
-        # Write the full config back to the env-specific file
+        # 验证并原子写入 env-specific YAML 文件
+        self._validate_sections(result.changes, source=f"rollback:{version_id}")
         env_file = self._base_path / f"settings.{self._env}.yaml"
         try:
             env_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(env_file, "w", encoding="utf-8") as f:
-                yaml.safe_dump(
-                    result.changes,
-                    f,
-                    default_flow_style=False,
-                    allow_unicode=True,
-                    sort_keys=False,
-                )
+            self._atomic_write(env_file, result.changes)
         except OSError as exc:
             logger.exception("写入回滚配置到 %s 失败", env_file)
             return {"success": False, "message": f"Failed to write config file: {exc}"}
@@ -255,18 +258,12 @@ class SettingsService:
             full_config = dict(self._config)
             full_config[section] = merged_section
 
-            # 3. Write to the env-specific YAML file
+            # 3. 验证段名并原子写入 env-specific YAML 文件
+            self._validate_sections(full_config, source=f"update_section:{section}")
             env_file = self._base_path / f"settings.{self._env}.yaml"
             try:
                 env_file.parent.mkdir(parents=True, exist_ok=True)
-                with open(env_file, "w", encoding="utf-8") as f:
-                    yaml.safe_dump(
-                        full_config,
-                        f,
-                        default_flow_style=False,
-                        allow_unicode=True,
-                        sort_keys=False,
-                    )
+                self._atomic_write(env_file, full_config)
             except OSError as exc:
                 logger.exception("写入配置更新到 %s 失败", env_file)
                 return {
@@ -315,11 +312,21 @@ class SettingsService:
             with open(base_path, encoding="utf-8") as f:
                 base_data = yaml.safe_load(f) or {}
 
-        # Environment overlay
-        env_data: dict = {}
+        # Environment overlay — 过滤掉未知段名以防止二进制垃圾污染
+        env_raw: dict = {}
         if env_path.exists():
             with open(env_path, encoding="utf-8") as f:
-                env_data = yaml.safe_load(f) or {}
+                env_raw = yaml.safe_load(f) or {}
+        env_data = {
+            k: v for k, v in env_raw.items()
+            if k in _KNOWN_SECTIONS
+        }
+        if len(env_data) != len(env_raw):
+            unknown_keys = set(env_raw.keys()) - set(env_data.keys())
+            logger.warning(
+                "settings.%s.yaml 包含 %d 个未知段已过滤: %s",
+                self._env, len(unknown_keys), sorted(unknown_keys),
+            )
 
         # Merge: env overrides base
         merged = self._deep_merge(base_data, env_data)
@@ -369,6 +376,42 @@ class SettingsService:
                 logger.exception("配置订阅者 %s 对段 %s 失败", cb, section)
 
     # ---- static helpers ------------------------------------------------------
+
+    @staticmethod
+    def _atomic_write(file_path: Path, data: dict) -> None:
+        """原子写入 YAML：先写临时文件，成功后再 rename。
+
+        防止进程崩溃或磁盘满时产生损坏的半截文件。
+        """
+        tmp_path = file_path.with_suffix(file_path.suffix + ".tmp")
+        try:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                yaml.safe_dump(
+                    data, f,
+                    default_flow_style=False,
+                    allow_unicode=True,
+                    sort_keys=False,
+                )
+            tmp_path.replace(file_path)
+        except Exception:
+            # 清理临时文件，避免残留
+            with contextlib.suppress(OSError):
+                tmp_path.unlink(missing_ok=True)
+            raise
+
+    @staticmethod
+    def _validate_sections(data: dict, *, source: str = "unknown") -> None:
+        """验证配置段名是否均为已知段，拒绝包含乱码键的写入。
+
+        如果发现未知段，记录警告但不阻止写入——这允许未来新增配置段。
+        真正的防护在 _load_from_disk 中：加载后过滤掉非白名单段。
+        """
+        unknown = {k for k in data if k not in _KNOWN_SECTIONS}
+        if unknown:
+            logger.warning(
+                "配置文件写入包含未知段 (source=%s): %s — 将在下次加载时过滤",
+                source, sorted(unknown),
+            )
 
     @staticmethod
     def _deep_merge(base: dict, override: dict) -> dict:

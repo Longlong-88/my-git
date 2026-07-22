@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 # Current stable API version
-CURRENT_VERSION = "1.0.0"
-CURRENT_VERSION_DATE = "2026-06-01"
+CURRENT_VERSION = "2.0.0"
+CURRENT_VERSION_DATE = "2026-06-23"
 
 # Supported API versions and their status
 VERSIONS: dict[str, dict[str, Any]] = {
@@ -14,8 +14,15 @@ VERSIONS: dict[str, dict[str, Any]] = {
         "version": "1.0.0",
         "status": "stable",
         "release_date": "2026-06-01",
-        "sunset_date": None,
+        "sunset_date": "2027-06-01",  # v1 至少支持 1 年
         "path_prefix": "/api/v1",
+    },
+    "2": {
+        "version": "2.0.0",
+        "status": "stable",
+        "release_date": "2026-06-23",
+        "sunset_date": None,  # v2 当前稳定版本
+        "path_prefix": "/api/v2",
     },
 }
 

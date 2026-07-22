@@ -62,6 +62,17 @@ from src.schemas.chat import (
     ChatSuggestionList,
 )
 from src.schemas.common import MessageResponse, PaginatedResponse, PaginationParams
+from src.schemas.ingest import (
+    IngestBatchRequest,
+    IngestBatchResponse,
+    IngestEventRequest,
+    IngestHealthResponse,
+    IngestSessionRequest,
+    IngestSessionResponse,
+    ProjectApiKeyCreate,
+    ProjectApiKeyListItem,
+    ProjectApiKeyResponse,
+)
 from src.schemas.model_router import (
     ComplexityScoreRequest,
     ComplexityScoreResponse,
@@ -82,7 +93,12 @@ from src.schemas.monitoring import (
     SentryInfo,
 )
 from src.schemas.optimization import (
+    BatchExecuteRequest,
+    BatchExecuteResult,
+    ExecuteResult,
+    OptimizationActionItem,
     OptimizationLogItem,
+    RevertResult,
     RuleCreate,
     RuleItem,
     RuleTemplate,
@@ -158,6 +174,16 @@ __all__ = [
     "MessageResponse",
     "PaginatedResponse",
     "PaginationParams",
+    # Ingest
+    "IngestBatchRequest",
+    "IngestBatchResponse",
+    "IngestEventRequest",
+    "IngestHealthResponse",
+    "IngestSessionRequest",
+    "IngestSessionResponse",
+    "ProjectApiKeyCreate",
+    "ProjectApiKeyListItem",
+    "ProjectApiKeyResponse",
     # Overview
     "DailyTrendItem",
     "OverviewResponse",
@@ -181,7 +207,12 @@ __all__ = [
     "BudgetThresholdResult",
     "SpikeResult",
     # Optimization
+    "BatchExecuteRequest",
+    "BatchExecuteResult",
+    "ExecuteResult",
+    "OptimizationActionItem",
     "OptimizationLogItem",
+    "RevertResult",
     "RuleCreate",
     "RuleItem",
     "RuleTemplate",

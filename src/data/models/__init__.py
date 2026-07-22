@@ -11,11 +11,13 @@ from src.data.models.daily_aggregate import DailyAggregateModel
 from src.data.models.invitation import InvitationModel
 from src.data.models.license_key import LicenseKeyModel
 from src.data.models.model_router_log import ModelRouterLogModel
+from src.data.models.optimization_action import OptimizationActionModel
 from src.data.models.optimization_log import OptimizationLogModel
 from src.data.models.optimization_rule import OptimizationRuleModel
 from src.data.models.organization import OrganizationModel
 from src.data.models.organization_member import OrganizationMemberModel
 from src.data.models.project import ProjectModel
+from src.data.models.project_api_key import ProjectApiKeyModel
 from src.data.models.project_tracking import ProjectTrackingModel
 from src.data.models.refresh_token import RefreshTokenModel
 from src.data.models.root_cause_analysis import RootCauseAnalysisModel
@@ -34,6 +36,7 @@ __all__ = [
     "CostSummaryModel",
     "OptimizationRuleModel",
     "OptimizationLogModel",
+    "OptimizationActionModel",
     "DailyAggregateModel",
     "ProjectTrackingModel",
     "ModelRouterLogModel",
@@ -45,6 +48,7 @@ __all__ = [
     "OrganizationModel",
     "OrganizationMemberModel",
     "ProjectModel",
+    "ProjectApiKeyModel",
     "InvitationModel",
     "RootCauseAnalysisModel",
     "AgentPlanModel",

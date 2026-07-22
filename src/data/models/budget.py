@@ -1,9 +1,14 @@
-"""Budget 模型 — 带告警阈值的支出限制。"""
+"""Budget 模型 — 带告警阈值的支出限制。
+
+多租户: Budget 隶属于某个组织。
+"""
+
+from __future__ import annotations
 
 from datetime import date, datetime
 
 import sqlalchemy as sa
-from sqlalchemy import Boolean, Date, DateTime, Float, Integer, String, func
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.data.base import Base
@@ -13,10 +18,15 @@ class BudgetModel(Base):
     __tablename__ = "budgets"
     __table_args__ = (
         sa.Index("idx_budgets_enabled", "enabled"),
+        sa.Index("idx_budgets_org", "org_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    org_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True,
+        comment="所属组织 ID"
+    )
+    name: Mapped[str] = mapped_column(String, nullable=False)
     project_name: Mapped[str | None] = mapped_column(String, nullable=True)
     monthly_limit_rmb: Mapped[float] = mapped_column(Float, nullable=False, server_default=sa.text("0.0"))
     warning_pct: Mapped[float] = mapped_column(Float, nullable=False, server_default=sa.text("80.0"))

@@ -31,6 +31,7 @@ def get_optimization_log(db: Database, limit: int = 50) -> pd.DataFrame:
     """Recent optimization detection log."""
     rows = db.fetch_all("""
         SELECT ol.id, ol.rule_id, ol.session_id, ol.detected_pattern,
+               ol.pattern_key, ol.pattern_params,
                ol.affected_tokens, ol.potential_savings_rmb,
                ol.was_applied, ol.created_at,
                r.rule_name, r.severity
@@ -47,6 +48,8 @@ def get_optimization_log(db: Database, limit: int = 50) -> pd.DataFrame:
         "severity": r["severity"],
         "session_id": r["session_id"],
         "pattern": r["detected_pattern"],
+        "pattern_key": r.get("pattern_key"),
+        "pattern_params": r.get("pattern_params"),
         "affected_tokens": r["affected_tokens"],
         "savings_rmb": r["potential_savings_rmb"],
         "was_applied": bool(r["was_applied"]),

@@ -57,11 +57,13 @@ class OptimizationAction(BaseModel):
 
 class OptimizationPlan(BaseModel):
     id: int
+    title: str = ""
+    description: str = ""
     status: str
     mode: str
     bottlenecks: list[BottleneckItem] = []
     actions: list[OptimizationAction] = []
-    total_estimated_savings_rmb: float = 0.0
+    total_estimated_savings_rmb: float = Field(default=0.0, serialization_alias="total_savings_estimate_rmb")
     total_actual_savings_rmb: float = 0.0
     actions_total: int = 0
     actions_executed: int = 0

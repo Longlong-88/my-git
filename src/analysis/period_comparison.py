@@ -113,15 +113,6 @@ def compare_month_over_month(db: Database, metric: str = "cost") -> list[dict]:
     return _build_comparison(current, previous)
 
 
-def compare_custom_periods(db: Database, current_start: str, current_end: str,
-                           previous_start: str, previous_end: str,
-                           group_by: str = "model") -> list[dict]:
-    """Flexible period comparison with custom date ranges."""
-    current = _fetch_period_summary(db, current_start, current_end, "cost", group_by)
-    previous = _fetch_period_summary(db, previous_start, previous_end, "cost", group_by)
-    return _build_comparison(current, previous)
-
-
 def compare_periods(db: Database, period: str = "week", metric: str = "cost",
                     group_by: str = "model") -> list[dict]:
     """Convenience dispatcher for period comparison."""

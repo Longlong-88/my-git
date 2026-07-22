@@ -106,7 +106,7 @@ def api_backtest(
 
 @router.get("/anomalies", response_model=list[AnomalyResult])
 def api_anomalies(
-    method: str = Query("zscore"),
+    method: str = Query("combined"),
     threshold: float = Query(2.5, ge=0.5, le=10.0),
     window_days: int = Query(30, ge=5, le=365),
     svc: AnalyticsService = Depends(get_analytics_service),
@@ -121,7 +121,7 @@ def api_anomalies(
 
 @router.get("/anomalies/summary")
 def api_anomalies_summary(
-    method: str = Query("zscore"),
+    method: str = Query("combined"),
     threshold: float = Query(2.5, ge=0.5, le=10.0),
     window_days: int = Query(30, ge=5, le=365),
     svc: AnalyticsService = Depends(get_analytics_service),
@@ -129,5 +129,46 @@ def api_anomalies_summary(
 ):
     try:
         return svc.get_anomalies_summary(method, threshold, window_days)
+    except AnalyticsServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+# ── Daily Anomalies (NEW) ─────────────────────────────────────────────────────
+
+@router.get("/anomalies/daily")
+def api_daily_anomalies(
+    window_days: int = Query(30, ge=7, le=365),
+    svc: AnalyticsService = Depends(get_analytics_service),
+    _rate: None = Depends(rate_limit("analysis")),
+):
+    """获取每日费用异常及根因贡献者。"""
+    try:
+        return svc.get_daily_anomalies(window_days=window_days)
+    except AnalyticsServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+@router.get("/anomalies/spike-pattern")
+def api_spike_pattern(
+    lookback_days: int = Query(14, ge=7, le=90),
+    svc: AnalyticsService = Depends(get_analytics_service),
+    _rate: None = Depends(rate_limit("analysis")),
+):
+    """检查是否存在突增突降模式。"""
+    try:
+        return svc.get_spike_pattern(lookback_days=lookback_days)
+    except AnalyticsServiceError as exc:
+        raise _map_service_error(exc) from exc
+
+
+@router.get("/anomalies/dashboard-summary")
+def api_anomalies_dashboard_summary(
+    window_days: int = Query(30, ge=7, le=365),
+    svc: AnalyticsService = Depends(get_analytics_service),
+    _rate: None = Depends(rate_limit("analysis")),
+):
+    """Dashboard 异常摘要。"""
+    try:
+        return svc.get_anomaly_summary_for_dashboard(window_days=window_days)
     except AnalyticsServiceError as exc:
         raise _map_service_error(exc) from exc

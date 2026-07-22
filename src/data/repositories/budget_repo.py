@@ -81,8 +81,11 @@ class BudgetRepository(BaseRepository):
             existing.critical_pct = critical_pct
             existing.enabled = enabled
             existing.notification_channels = notification_channels
-            existing.period_start = period_start
-            existing.period_end = period_end
+            # 仅在未设置周期时才自动填充当月，避免覆盖已有的计费周期
+            if existing.period_start is None:
+                existing.period_start = period_start
+            if existing.period_end is None:
+                existing.period_end = period_end
             return existing
 
         b = BudgetModel(

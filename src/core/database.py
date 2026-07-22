@@ -184,6 +184,18 @@ class Database:
     def connect(self) -> _SessionWrapper:
         return _SessionWrapper(get_session())
 
+    def commit(self) -> None:
+        """提交当前会话的事务（用于需要显式提交的批量操作等场景）。
+
+        注意：execute/fetch_one/fetch_all 等每次调用已在内部 commit，
+        此方法用于那些直接通过 connect() 获取会话后手动操作的场景。
+        """
+        session = get_session()
+        try:
+            session.commit()
+        finally:
+            session.close()
+
     def execute(self, sql: str, params: tuple | list | dict = ()) -> CursorResult:
         return _retry_on_deadlock(self._execute_inner)(sql, params)  # type: ignore[no-any-return]
     def _execute_inner(self, sql: str, params: tuple | list | dict = ()) -> CursorResult:
@@ -279,52 +291,94 @@ class Database:
     # ── Optimization log ─────────────────────────────────────────────
 
     def insert_optimization_log(self, log_entry: dict):
+        import json
+        pattern_params = log_entry.get("pattern_params", {})
+        if isinstance(pattern_params, dict):
+            pattern_params = json.dumps(pattern_params, ensure_ascii=False)
         self.execute(
             """INSERT INTO optimization_log
-               (rule_id, session_id, detected_pattern, affected_tokens, potential_savings_rmb)
-               VALUES (?, ?, ?, ?, ?)""",
+               (rule_id, session_id, detected_pattern, pattern_key, pattern_params,
+                affected_tokens, potential_savings_rmb)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (log_entry["rule_id"], log_entry["session_id"],
-             log_entry["detected_pattern"], log_entry.get("affected_tokens", 0),
+             log_entry["detected_pattern"],
+             log_entry.get("pattern_key", ""),
+             pattern_params,
+             log_entry.get("affected_tokens", 0),
              log_entry.get("potential_savings_rmb", 0.0)),
         )
 
     # ── Daily aggregates ─────────────────────────────────────────────
 
     def upsert_daily_aggregate(self, date_str: str):
-        self.execute(
-            """INSERT INTO daily_aggregates (date, total_sessions, total_input_tokens,
-               total_output_tokens, total_cost_rmb, api_cost_rmb, local_cost_rmb,
-               dominant_model, avg_tokens_per_session, optimization_savings_rmb)
-            SELECT
-                DATE(?),
-                COUNT(*),
-                COALESCE(SUM(total_input_tokens), 0),
-                COALESCE(SUM(total_output_tokens), 0),
-                COALESCE(SUM(total_cost_rmb), 0),
-                COALESCE(SUM(api_cost_rmb), 0),
-                COALESCE(SUM(local_cost_rmb), 0),
-                (SELECT model FROM cost_summaries WHERE DATE(created_at) = DATE(?)
-                 GROUP BY model ORDER BY COUNT(*) DESC LIMIT 1),
-                CASE WHEN COUNT(*) > 0
-                     THEN (COALESCE(SUM(total_input_tokens + total_output_tokens), 0) / COUNT(*))
-                     ELSE 0 END,
-                (SELECT COALESCE(SUM(ol.potential_savings_rmb), 0)
-                 FROM optimization_log ol
-                 JOIN cost_summaries cs ON ol.session_id = cs.session_id
-                 WHERE DATE(cs.created_at) = DATE(?) AND ol.was_applied = 1)
-            FROM cost_summaries WHERE DATE(created_at) = DATE(?)
-            ON CONFLICT(date) DO UPDATE SET
-                total_sessions = excluded.total_sessions,
-                total_input_tokens = excluded.total_input_tokens,
-                total_output_tokens = excluded.total_output_tokens,
-                total_cost_rmb = excluded.total_cost_rmb,
-                api_cost_rmb = excluded.api_cost_rmb,
-                local_cost_rmb = excluded.local_cost_rmb,
-                dominant_model = excluded.dominant_model,
-                avg_tokens_per_session = excluded.avg_tokens_per_session,
-                optimization_savings_rmb = excluded.optimization_savings_rmb""",
-            (date_str, date_str, date_str, date_str),
+        """Upsert daily aggregate row — checks existence to choose INSERT/UPDATE.
+
+        Uses the idx_cost_summaries_created index for fast date-scoped scans.
+        """
+        existing = self.fetch_one(
+            "SELECT date FROM daily_aggregates WHERE date = ?", (date_str,)
         )
+        if existing:
+            self.execute(
+                """UPDATE daily_aggregates SET
+                    total_sessions = (SELECT COUNT(*) FROM cost_summaries
+                                      WHERE DATE(created_at) = DATE(?)),
+                    total_input_tokens = (SELECT COALESCE(SUM(total_input_tokens), 0)
+                                          FROM cost_summaries WHERE DATE(created_at) = DATE(?)),
+                    total_output_tokens = (SELECT COALESCE(SUM(total_output_tokens), 0)
+                                           FROM cost_summaries WHERE DATE(created_at) = DATE(?)),
+                    total_cost_rmb = (SELECT COALESCE(SUM(total_cost_rmb), 0)
+                                      FROM cost_summaries WHERE DATE(created_at) = DATE(?)),
+                    api_cost_rmb = (SELECT COALESCE(SUM(api_cost_rmb), 0)
+                                    FROM cost_summaries WHERE DATE(created_at) = DATE(?)),
+                    local_cost_rmb = (SELECT COALESCE(SUM(local_cost_rmb), 0)
+                                      FROM cost_summaries WHERE DATE(created_at) = DATE(?)),
+                    dominant_model = (SELECT model FROM cost_summaries
+                                      WHERE DATE(created_at) = DATE(?)
+                                      GROUP BY model ORDER BY COUNT(*) DESC LIMIT 1),
+                    avg_tokens_per_session = (SELECT
+                        CASE WHEN COUNT(*) > 0
+                        THEN COALESCE(SUM(total_input_tokens + total_output_tokens), 0)
+                             / CAST(COUNT(*) AS REAL)
+                        ELSE 0 END
+                        FROM cost_summaries WHERE DATE(created_at) = DATE(?)),
+                    optimization_savings_rmb = (SELECT COALESCE(SUM(ol.potential_savings_rmb), 0)
+                        FROM optimization_log ol
+                        JOIN cost_summaries cs ON ol.session_id = cs.session_id
+                        WHERE DATE(cs.created_at) = DATE(?)
+                        AND ol.was_applied = 1)
+                WHERE date = ?""",
+                (date_str,) * 10,
+            )
+        else:
+            self.execute(
+                """INSERT INTO daily_aggregates (date, total_sessions,
+                   total_input_tokens, total_output_tokens, total_cost_rmb,
+                   api_cost_rmb, local_cost_rmb, dominant_model,
+                   avg_tokens_per_session, optimization_savings_rmb)
+                SELECT
+                    DATE(?),
+                    COUNT(*),
+                    COALESCE(SUM(total_input_tokens), 0),
+                    COALESCE(SUM(total_output_tokens), 0),
+                    COALESCE(SUM(total_cost_rmb), 0),
+                    COALESCE(SUM(api_cost_rmb), 0),
+                    COALESCE(SUM(local_cost_rmb), 0),
+                    (SELECT model FROM cost_summaries
+                     WHERE DATE(created_at) = DATE(?)
+                     GROUP BY model ORDER BY COUNT(*) DESC LIMIT 1),
+                    CASE WHEN COUNT(*) > 0
+                         THEN (COALESCE(SUM(total_input_tokens + total_output_tokens), 0)
+                               / CAST(COUNT(*) AS REAL))
+                         ELSE 0 END,
+                    (SELECT COALESCE(SUM(ol.potential_savings_rmb), 0)
+                     FROM optimization_log ol
+                     JOIN cost_summaries cs ON ol.session_id = cs.session_id
+                     WHERE DATE(cs.created_at) = DATE(?)
+                     AND ol.was_applied = 1)
+                FROM cost_summaries WHERE DATE(created_at) = DATE(?)""",
+                (date_str, date_str, date_str, date_str),
+            )
 
     # ── Project tracking ─────────────────────────────────────────────
 
@@ -341,17 +395,31 @@ class Database:
         )
 
     def upsert_project_tracking(self, project_name: str, project_path: str):
-        self.execute(
-            """INSERT INTO project_tracking (project_name, project_path, first_session,
-               last_session, total_sessions, total_cost_rmb)
-            SELECT ?, ?, MIN(created_at), MAX(created_at), COUNT(*), COALESCE(SUM(total_cost_rmb), 0)
-            FROM cost_summaries WHERE project_name = ?
-            ON CONFLICT(project_name) DO UPDATE SET
-                last_session = (SELECT MAX(created_at) FROM cost_summaries WHERE project_name = ?),
-                total_sessions = (SELECT COUNT(*) FROM cost_summaries WHERE project_name = ?),
-                total_cost_rmb = (SELECT COALESCE(SUM(total_cost_rmb), 0) FROM cost_summaries WHERE project_name = ?)""",
-            (project_name, project_path, project_name, project_name, project_name, project_name),
+        existing = self.fetch_one(
+            "SELECT project_name FROM project_tracking WHERE project_name = ?",
+            (project_name,),
         )
+        if existing:
+            self.execute(
+                """UPDATE project_tracking SET
+                    last_session = (SELECT MAX(created_at) FROM cost_summaries
+                                    WHERE project_name = ?),
+                    total_sessions = (SELECT COUNT(*) FROM cost_summaries
+                                      WHERE project_name = ?),
+                    total_cost_rmb = (SELECT COALESCE(SUM(total_cost_rmb), 0)
+                                      FROM cost_summaries WHERE project_name = ?)
+                WHERE project_name = ?""",
+                (project_name, project_name, project_name, project_name),
+            )
+        else:
+            self.execute(
+                """INSERT INTO project_tracking (project_name, project_path,
+                   first_session, last_session, total_sessions, total_cost_rmb)
+                SELECT ?, ?, MIN(created_at), MAX(created_at), COUNT(*),
+                       COALESCE(SUM(total_cost_rmb), 0)
+                FROM cost_summaries WHERE project_name = ?""",
+                (project_name, project_path, project_name),
+            )
 
     def insert_project(self, project_name: str, project_path: str) -> bool:
         """手动创建项目追踪记录（不影响已有会话统计）。"""
@@ -552,6 +620,25 @@ class Database:
             ), updated_at = CURRENT_TIMESTAMP
             WHERE budgets.name = ?""",
             (budget_name,),
+        )
+
+    def batch_update_all_budget_spends(self) -> None:
+        """批量更新所有启用预算的 current_spend_rmb — 单次 SQL 操作消除 N+1。
+
+        在 get_all_budgets / check_all_budgets 前调用，
+        替代逐条 update_budget_spend + re-read 的 N+1 模式。
+        """
+        self.execute(
+            """UPDATE budgets SET current_spend_rmb = (
+                SELECT COALESCE(SUM(cs.total_cost_rmb), 0)
+                FROM cost_summaries cs
+                LEFT JOIN sessions s ON s.id = cs.session_id
+                WHERE (budgets.project_name IS NULL
+                       OR s.project_name = budgets.project_name)
+                AND DATE(cs.created_at) BETWEEN budgets.period_start
+                                            AND budgets.period_end
+            ), updated_at = CURRENT_TIMESTAMP
+            WHERE budgets.enabled = 1""",
         )
 
     def get_budget_spend_in_period(self, project_name: str | None,

@@ -58,6 +58,7 @@ def _action_from_finding(f: dict, index: int, total_spend: float) -> dict:
         "auto_applicable": auto,
         "evidence": f"Rule engine: {f.get('rule_name', '')}",
         "suggestion": f.get("suggestion", ""),
+        "session_id": f.get("session_id", ""),
         "verification_query": (
             "SELECT session_id, total_cost_rmb FROM cost_summaries "
             "WHERE session_id = ?"

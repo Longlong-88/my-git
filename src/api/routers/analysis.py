@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from src.analysis.anomaly_detector import detect_all_anomalies
-from src.analysis.model_router import get_routing_stats, recommend_model, score_complexity
+from src.analysis.model_router import recommend_model, score_complexity
 from src.analysis.recommendations import generate_recommendations, get_savings_potential
 from src.analysis.rule_engine import run_analysis_cycle
 from src.analysis.trend_analyzer import (
@@ -16,7 +16,7 @@ from src.api.dependencies import get_current_user, get_db
 from src.core.database import Database
 from src.core.rate_limiter import rate_limit
 from src.core.structured_logging import get_structured_logger
-from src.data.queries import get_router_log, get_savings_trend
+from src.data.queries import get_savings_trend
 
 router = APIRouter()
 logger = get_structured_logger("analysis")
@@ -56,25 +56,6 @@ def api_savings_summary(db: Database = Depends(get_db), current_user=Depends(get
 @router.get("/analysis/savings-trend")
 def api_savings_trend(days: int = Query(30, ge=1, le=365), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
     df = get_savings_trend(db, days=days)
-    return df.to_dict("records") if not df.empty else []
-
-
-@router.get(
-    "/analysis/routing-stats",
-    deprecated=True,
-    summary="[Deprecated] Use GET /model-router/stats instead",
-)
-def api_routing_stats(db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
-    return get_routing_stats(db)
-
-
-@router.get(
-    "/analysis/router-log",
-    deprecated=True,
-    summary="[Deprecated] Use GET /model-router/log instead",
-)
-def api_router_log(limit: int = Query(50, ge=1, le=500), db: Database = Depends(get_db), current_user=Depends(get_current_user), _rate: None = Depends(rate_limit("analysis"))):
-    df = get_router_log(db, limit=limit)
     return df.to_dict("records") if not df.empty else []
 
 

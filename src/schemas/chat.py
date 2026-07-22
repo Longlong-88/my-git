@@ -59,3 +59,19 @@ class ChatSuggestion(BaseModel):
 
 class ChatSuggestionList(BaseModel):
     suggestions: list[ChatSuggestion] = Field(default_factory=list)
+
+
+class DiagnosisFinding(BaseModel):
+    type: str = Field(..., description="anomaly | model_optimization | budget | trend")
+    severity: str = Field("info", description="critical | warning | info")
+    title: str
+    description: str
+    estimated_savings_rmb: float = 0.0
+    follow_up_question: str = ""
+    details: dict = Field(default_factory=dict)
+
+
+class DiagnosisReport(BaseModel):
+    findings: list[DiagnosisFinding] = Field(default_factory=list)
+    summary: dict = Field(default_factory=dict)
+    generated_at: str = ""

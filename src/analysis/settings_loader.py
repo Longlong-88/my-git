@@ -143,18 +143,6 @@ def get_auto_report_config(path: str | None = None) -> dict[str, Any]:
     return result
 
 
-def get_database_config(path: str | None = None) -> dict:
-    settings = load_settings(path)
-    result: dict[str, Any] = settings.get("database", { "url": "", "path": "data/cost_control.db", "wal_mode": True, "busy_timeout_ms": 30000, "pool_size": 5, "pool_pre_ping": True, "echo_sql": False, })
-    return result
-
-
-def get_logging_config(path: str | None = None) -> dict:
-    settings = load_settings(path)
-    result: dict[str, Any] = settings.get("logging", { "level": "INFO", "file": "data/cost_control.log", "max_size_mb": 10, "backup_count": 3, })
-    return result
-
-
 def get_budgets_config(path: str | None = None) -> dict:
     settings = load_settings(path)
     result: dict[str, Any] = settings.get("budgets", { "default_monthly_limit_rmb": 100.0, "default_warning_pct": 80.0, "default_critical_pct": 100.0, "auto_create_global_budget": True, "check_on_every_session": True, "alert_cooldown_minutes": 60, })
@@ -174,38 +162,6 @@ def get_scheduled_reports_config(path: str | None = None) -> dict:
     defaults.update(raw)
     defaults["jobs"] = raw.get("jobs", [])
     return defaults
-
-
-def get_cache_config(path: str | None = None) -> dict:
-    """Load the cache section from settings.yaml with nested defaults."""
-    settings = load_settings(path)
-    defaults: dict = {
-        "enabled": True,
-        "l1": {"max_size": 1024, "default_ttl_seconds": 300},
-        "l2": {
-            "enabled": True,
-            "url": "",
-            "host": "localhost",
-            "port": 6379,
-            "db": 0,
-            "password": "",
-            "ssl": False,
-            "default_ttl_seconds": 3600,
-            "connection_pool_size": 10,
-            "connection_timeout_seconds": 5,
-            "socket_keepalive": True,
-            "retry_max_attempts": 3,
-        },
-        "warmup": {"enabled": True, "keys": []},
-        "monitoring": {
-            "slow_threshold_ms": 100,
-            "hit_rate_alert_threshold": 0.5,
-            "latency_window_size": 1000,
-        },
-    }
-    raw = settings.get("cache", {})
-    return _deep_merge(defaults, raw)
-
 
 VALID_LLM_PROVIDERS = frozenset({"ollama", "deepseek"})
 

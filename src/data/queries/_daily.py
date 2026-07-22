@@ -11,7 +11,7 @@ def get_daily_trends(db: Database, days: int = 30) -> pd.DataFrame:
         SELECT date, total_sessions, total_input_tokens, total_output_tokens,
                total_cost_rmb, api_cost_rmb, local_cost_rmb, dominant_model
         FROM daily_aggregates
-        ORDER BY date DESC
+        ORDER BY date ASC
         LIMIT ?
     """, (days,))
     if not rows:
@@ -53,7 +53,7 @@ def get_daily_trends_date_filtered(db: Database, start_date: str | None = None,
                optimization_savings_rmb, avg_tokens_per_session
         FROM daily_aggregates
         {where}
-        ORDER BY date DESC
+        ORDER BY date ASC
     """, params)
     if not rows:
         return pd.DataFrame(columns=[

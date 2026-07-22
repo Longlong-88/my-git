@@ -1,5 +1,6 @@
 """FastAPI 依赖注入 — 数据库、服务、配置单例和认证。"""
 
+import jwt
 from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
@@ -99,7 +100,7 @@ def get_current_user(
     jwt_handler = get_jwt_handler()
     try:
         payload = jwt_handler.decode_token(token, token_type="access")
-    except Exception as e:
+    except (jwt.InvalidTokenError, jwt.ExpiredSignatureError, ValueError, RuntimeError) as e:
         raise AuthenticationError(f"Access Token 无效: {e}") from e
 
     user_id = int(payload["sub"])
@@ -178,7 +179,7 @@ def get_current_user_with_org(
     jwt_handler = get_jwt_handler()
     try:
         payload = jwt_handler.decode_token(token, token_type="access")
-    except Exception as e:
+    except (jwt.InvalidTokenError, jwt.ExpiredSignatureError, ValueError, RuntimeError) as e:
         raise AuthenticationError(f"Access Token 无效: {e}") from e
 
     user_id = int(payload["sub"])
@@ -251,3 +252,64 @@ def get_org_filter(
     if org_id is None:
         return None
     return {"org_id": org_id}
+
+
+# ── Project API Key Auth (数据采集专用) ─────────────────────────────────
+
+
+def resolve_project_from_api_key(
+    authorization: str | None = Header(None, description="Bearer <project_api_key>"),
+    session: Session = Depends(get_session),
+) -> str:
+    """从 Project API Key 解析项目名称 — 用于数据采集端点认证。
+
+    认证方式: Authorization: Bearer cc_pk_<key>
+
+    与 get_current_user 的区别:
+      - 验证的是项目级 API Key 而非用户 JWT
+      - 返回项目名称 (str) 而非用户对象
+      - 仅用于 /ingest/* 端点
+
+    Raises:
+        AuthenticationError: Key 缺失 / 无效 / 已吊销 / 项目不存在
+    """
+    from src.api.exceptions import AuthenticationError
+    from src.data.models.project_api_key import ProjectApiKeyModel, verify_api_key
+
+    if not authorization or not authorization.startswith("Bearer "):
+        raise AuthenticationError("API Key 缺失 (提供 Authorization: Bearer cc_pk_xxx)")
+
+    raw_key = authorization[7:]  # 去掉 "Bearer " 前缀
+
+    if not raw_key.startswith("cc_pk_"):
+        raise AuthenticationError("无效的 API Key 格式 (应以 cc_pk_ 开头)")
+
+    # 验证 Key
+    all_keys = session.query(ProjectApiKeyModel).filter(
+        ProjectApiKeyModel.is_active == True  # noqa: E712
+    ).all()
+
+    matched_key = None
+    for k in all_keys:
+        if verify_api_key(raw_key, k.key_hash):
+            matched_key = k
+            break
+
+    if matched_key is None:
+        raise AuthenticationError("API Key 无效或已被吊销")
+
+    # 更新最后使用时间
+    from datetime import UTC, datetime
+    matched_key.last_used_at = datetime.now(UTC)
+    session.commit()
+
+    # 获取项目名称
+    from sqlalchemy import text
+    row = session.execute(
+        text("SELECT name FROM projects WHERE id = :pid"),
+        {"pid": matched_key.project_id},
+    ).fetchone()
+    if row is None:
+        raise AuthenticationError("关联项目不存在")
+
+    return row[0]

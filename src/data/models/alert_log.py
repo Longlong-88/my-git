@@ -1,4 +1,9 @@
-"""AlertLog 模型 — 预算阈值告警历史。"""
+"""AlertLog 模型 — 预算阈值告警历史。
+
+多租户: AlertLog 隶属于某个组织。
+"""
+
+from __future__ import annotations
 
 from datetime import datetime
 
@@ -14,9 +19,14 @@ class AlertLogModel(Base):
     __table_args__ = (
         sa.Index("idx_alert_log_budget", "budget_id"),
         sa.Index("idx_alert_log_triggered", "triggered_at"),
+        sa.Index("idx_alert_log_org", "org_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    org_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True,
+        comment="所属组织 ID"
+    )
     budget_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("budgets.id"), nullable=True
     )

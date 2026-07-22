@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -106,6 +107,72 @@ class SessionRepository(BaseRepository):
             .all()
         )
         return [r[0] for r in rows if r[0]]
+
+    def list_filtered(
+        self,
+        filters: list[dict[str, Any]] | None = None,
+        sort_orders: list[tuple[str, bool]] | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[SessionModel], int]:
+        """数据库层过滤/排序/分页查询。
+
+        Args:
+            filters: [{"field": "model_used", "op": "eq", "value": "claude-opus"}, ...]
+            sort_orders: [("started_at", True), ...]  — True = desc
+            limit: 每页条数
+            offset: 偏移量
+
+        Returns:
+            (items, total_count)
+        """
+        q = self._session.query(SessionModel)
+
+        # 应用过滤 — 由调用方确保 filter.field 映射到 SessionModel 的安全列名
+        if filters:
+            for f in filters:
+                field_name = f["field"]
+                op = f["op"]
+                value = f["value"]
+
+                # 仅允许安全列名（白名单）
+                if not hasattr(SessionModel, field_name):
+                    continue
+
+                column = getattr(SessionModel, field_name)
+
+                if op == "eq":
+                    q = q.filter(column == value)
+                elif op == "ne":
+                    q = q.filter(column != value)
+                elif op == "like":
+                    q = q.filter(column.ilike(f"%{value}%"))
+                elif op == "gt":
+                    q = q.filter(column > value)
+                elif op == "gte":
+                    q = q.filter(column >= value)
+                elif op == "lt":
+                    q = q.filter(column < value)
+                elif op == "lte":
+                    q = q.filter(column <= value)
+                elif op == "in" and isinstance(value, list):
+                    q = q.filter(column.in_(value))
+
+        # 总数（在排序/分页前）
+        total = q.count()
+
+        # 应用排序
+        if sort_orders:
+            for field_name, desc in sort_orders:
+                if hasattr(SessionModel, field_name):
+                    column = getattr(SessionModel, field_name)
+                    q = q.order_by(column.desc() if desc else column.asc())
+        else:
+            q = q.order_by(SessionModel.started_at.desc())
+
+        # 分页
+        items = q.offset(offset).limit(limit).all()
+        return items, total
 
     def create(
         self,

@@ -3,6 +3,7 @@
 import math
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 
 from src.api.dependencies import get_db
 from src.core.cache import get_cache_manager
@@ -82,7 +83,13 @@ def api_project_update(name: str, body: ProjectUpdate,
                         db: Database = Depends(get_db),
                         _rate: None = Depends(rate_limit("projects"))):
     """更新项目名称或路径。"""
-    ok = db.update_project(name, new_name=body.project, new_path=body.path)
+    try:
+        ok = db.update_project(name, new_name=body.project, new_path=body.path)
+    except IntegrityError:
+        raise HTTPException(
+            status_code=409,
+            detail=f"项目名称 '{body.project}' 已存在",
+        ) from None
     if not ok:
         raise HTTPException(status_code=404, detail=f"项目 '{name}' 未找到")
     _invalidate_project_cache()

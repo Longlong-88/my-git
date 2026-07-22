@@ -1,11 +1,11 @@
 """组织与项目相关 Pydantic v2 schema — 请求/响应模型。
 
-涵盖: 组织 CRUD / 成员管理 / 邀请流程 / 组织切换 / 项目 CRUD
+涵盖: 组织 CRUD / 成员管理 / 邀请流程 / 组织切换 / 项目 CRUD / 组织级成本汇总
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -209,3 +209,42 @@ class ProjectResponse(BaseModel):
     created_by: int
     created_at: datetime
     updated_at: datetime
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 组织级成本汇总
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+class OrgBudgetSummary(BaseModel):
+    """组织级预算汇总 — 包含当前组织的所有预算和总支出。"""
+
+    org_id: int
+    total_monthly_limit: float = 0.0
+    total_current_spend: float = 0.0
+    total_spend_pct: float = 0.0
+    active_budget_count: int = 0
+    highest_budget_status: str = "ok"  # ok | warning | critical
+    budgets: list[dict] = Field(default_factory=list)  # 预算详情列表
+
+
+class OrgDailySpendItem(BaseModel):
+    """组织级每日支出项。"""
+
+    date: date
+    total_cost_rmb: float = 0.0
+    api_cost_rmb: float = 0.0
+    local_cost_rmb: float = 0.0
+    session_count: int = 0
+    token_count: int = 0
+
+
+class OrgCostTrend(BaseModel):
+    """组织级成本趋势响应。"""
+
+    org_id: int
+    days: int
+    total_cost: float = 0.0
+    avg_daily_cost: float = 0.0
+    trend_pct: float = 0.0  # 趋势变化百分比（正数=增长，负数=下降）
+    daily_data: list[OrgDailySpendItem] = Field(default_factory=list)

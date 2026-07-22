@@ -9,11 +9,14 @@ All generated SQL is validated (SELECT-only) before execution.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Generator
 from typing import Any
 
 from src.core.database import Database
+
+_logger = logging.getLogger(__name__)
 
 # Schema metadata injected into LLM prompts for context
 SCHEMA_CONTEXT = """Available tables and columns (SQLite):
@@ -151,7 +154,8 @@ SQL:"""
             return _call_deepseek(prompt)
         else:
             return _call_ollama(prompt)
-    except Exception:
+    except Exception as e:
+        _logger.warning("LLM 调用失败 (provider=%s): %s", provider, e)
         return None
 
 
@@ -173,7 +177,8 @@ def _call_ollama(prompt: str) -> str | None:
         sql = data.get("response", "").strip()
         sql = re.sub(r"```\w*\n?", "", sql).replace("```", "")
         return sql.strip().rstrip(";")
-    except Exception:
+    except Exception as e:
+        _logger.warning("Ollama 调用失败: %s", e)
         return None
 
 
@@ -195,7 +200,8 @@ def _call_deepseek(prompt: str) -> str | None:
         sql = resp.choices[0].message.content or ""
         sql = re.sub(r"```\w*\n?", "", sql).replace("```", "")
         return sql.strip().rstrip(";")
-    except Exception:
+    except Exception as e:
+        _logger.warning("DeepSeek API 调用失败: %s", e)
         return None
 
 

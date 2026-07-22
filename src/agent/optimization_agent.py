@@ -14,6 +14,7 @@ from typing import Any
 
 from src.agent.bottleneck_analyzer import analyze_bottlenecks
 from src.agent.optimization_planner import create_plan
+from src.analysis.action_executor import execute_finding
 from src.analysis.auto_apply import auto_apply_recommendations
 from src.analysis.settings_loader import get_agent_config
 from src.core.database import Database
@@ -247,7 +248,7 @@ class OptimizationAgent:
     def _execute_single_action(self, db: Database, plan_id: int,
                                 action: dict, mode: str,
                                 dry_run: bool) -> dict:
-        """Execute one action and log the result."""
+        """使用 Action Executor 执行真实优化操作。"""
         result_data: dict[str, Any] = {
             "action_index": action["action_index"],
             "title": action["title"],
@@ -261,11 +262,28 @@ class OptimizationAgent:
             result_data["note"] = "Dry run — no changes applied"
             return result_data
 
-        # Apply auto-apply for applicable categories
-        if action["category"] in ("model_selection", "token_efficiency",
-                                   "tool_optimization", "usage_pattern",
-                                   "cost_spike", "prompt_optimization"):
-            try:
+        rule_name = action.get("title", "")
+        try:
+            log_entries = db.fetch_all(
+                """SELECT ol.*, r.rule_type, r.severity
+                   FROM optimization_log ol
+                   JOIN optimization_rules r ON r.id = ol.rule_id
+                   WHERE ol.was_applied = 0
+                     AND r.rule_name = ?
+                   ORDER BY ol.potential_savings_rmb DESC
+                   LIMIT 1""",
+                (rule_name,),
+            )
+            if log_entries:
+                entry = dict(log_entries[0])
+                entry["category"] = action.get("category", "")
+                entry["rule_type"] = entry.get("rule_type", "")
+                exec_result = execute_finding(db, entry, dry_run=dry_run)
+                result_data["status"] = "completed"
+                result_data["savings_achieved_rmb"] = exec_result.get("savings_rmb", 0)
+                result_data["action_id"] = exec_result.get("action_id")
+                result_data["preview"] = exec_result.get("preview", "")
+            else:
                 config = get_agent_config()
                 threshold = config.get("auto_approve_threshold", 0.85)
                 apply_result = auto_apply_recommendations(db, threshold=threshold)
@@ -273,14 +291,10 @@ class OptimizationAgent:
                 result_data["savings_achieved_rmb"] = round(
                     apply_result.get("total_savings_applied", 0), 6
                 )
-                result_data["auto_apply_result"] = apply_result
-            except Exception as e:
-                result_data["status"] = "failed"
-                result_data["error"] = str(e)
-                result_data["savings_achieved_rmb"] = 0.0
-        else:
-            # For database/cache/code_structure: log as pending (requires manual action)
-            result_data["status"] = "pending"
+                result_data["note"] = "Auto-applied (no matching log entry for real execution)"
+        except Exception as e:
+            result_data["status"] = "failed"
+            result_data["error"] = str(e)
             result_data["savings_achieved_rmb"] = 0.0
             result_data["note"] = f"Category '{action['category']}' requires manual execution"
 

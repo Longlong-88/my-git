@@ -15,9 +15,9 @@ import hashlib
 import json
 
 from fastapi import APIRouter, Depends, Path, Query
-from fastapi.responses import JSONResponse
 
-from src.api.dependencies import get_settings
+from src.api.dependencies import get_current_user, get_settings
+from src.core.permissions import require_role
 from src.core.rate_limiter import rate_limit
 from src.core.structured_logging import get_structured_logger
 from src.schemas.settings import (
@@ -42,7 +42,7 @@ logger = get_structured_logger("settings")
 
 
 @router.get("/settings", response_model=FullConfigResponse, summary="Full config (secrets masked)")
-async def get_full_config(service=Depends(get_settings), _rate: None = Depends(rate_limit("settings_read"))):
+async def get_full_config(service=Depends(get_settings), _user=Depends(get_current_user), _rate: None = Depends(rate_limit("settings_read"))):
     return FullConfigResponse(
         env=service.env,
         config=service.get_masked(),
@@ -59,7 +59,7 @@ async def get_full_config(service=Depends(get_settings), _rate: None = Depends(r
     response_model=SettingsHistoryResponse,
     summary="Config version history",
 )
-async def get_settings_history(limit: int = Query(20, ge=1, le=500), service=Depends(get_settings), _rate: None = Depends(rate_limit("settings_read"))):
+async def get_settings_history(limit: int = Query(20, ge=1, le=500), service=Depends(get_settings), _user=Depends(get_current_user), _rate: None = Depends(rate_limit("settings_read"))):
     versions = await service.list_versions(limit=limit)
     items = [
         SettingsHistoryItem(
@@ -83,7 +83,7 @@ async def get_settings_history(limit: int = Query(20, ge=1, le=500), service=Dep
     response_model=ConfigReloadResponse,
     summary="Force config reload from disk",
 )
-async def reload_config(service=Depends(get_settings), _rate: None = Depends(rate_limit("settings_write"))):
+async def reload_config(service=Depends(get_settings), _perm: None = Depends(require_role("admin")), _rate: None = Depends(rate_limit("settings_write"))):
     summary = await service.reload()
     logger.info("配置已重新加载（changes=%s, hash=%s）", summary["changes_detected"], service.config_hash)
     return ConfigReloadResponse(
@@ -110,6 +110,7 @@ async def reload_config(service=Depends(get_settings), _rate: None = Depends(rat
 async def save_settings_version(
     body: ConfigSaveVersionRequest = ConfigSaveVersionRequest(),
     service=Depends(get_settings),
+    _perm: None = Depends(require_role("admin")),
     _rate: None = Depends(rate_limit("settings_write")),
 ):
     version_id = await service.save_version(comment=body.comment, created_by=body.created_by)
@@ -138,20 +139,18 @@ async def rollback_settings(
     version_id: int = Path(..., ge=1, le=2_147_483_647),
     body: ConfigRollbackRequest = ConfigRollbackRequest(),
     service=Depends(get_settings),
+    _perm: None = Depends(require_role("admin")),
     _rate: None = Depends(rate_limit("settings_write")),
 ):
     # confirm 默认为 True（前端直接调用 POST 时无需显式确认）
     if not body.confirm:
-        return JSONResponse(
-            status_code=400,
-            content={
-                "success": False,
-                "version_id": version_id,
-                "previous_hash": "",
-                "current_hash": service.config_hash,
-                "sections_changed": [],
-                "message": "Set confirm=true to proceed with rollback",
-            },
+        return ConfigRollbackResponse(
+            success=False,
+            version_id=version_id,
+            previous_hash="",
+            current_hash=service.config_hash,
+            sections_changed=[],
+            message="Set confirm=true to proceed with rollback",
         )
     result = await service.rollback(version_id)
     return ConfigRollbackResponse(
@@ -176,6 +175,7 @@ async def update_config_section(
     section: str,
     body: ConfigSectionUpdateRequest,
     service=Depends(get_settings),
+    _perm: None = Depends(require_role("admin")),
     _rate: None = Depends(rate_limit("settings_write")),
 ):
     """Deep-merge *body.data* into *section*, write to env YAML, reload."""
@@ -197,7 +197,7 @@ async def update_config_section(
     response_model=ConfigSectionResponse,
     summary="Single config section",
 )
-async def get_config_section(section: str, service=Depends(get_settings), _rate: None = Depends(rate_limit("settings_read"))):
+async def get_config_section(section: str, service=Depends(get_settings), _user=Depends(get_current_user), _rate: None = Depends(rate_limit("settings_read"))):
     data = service.get(section)
     h = hashlib.sha256(
         json.dumps(data, sort_keys=True, default=str).encode()

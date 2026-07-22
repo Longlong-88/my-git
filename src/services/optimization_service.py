@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
@@ -22,6 +23,17 @@ def _sanitize_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if isinstance(v, float) and math.isnan(v):
                 d[k] = None
     return records
+
+
+def _parse_pattern_params(raw: str | None) -> dict[str, Any] | None:
+    """Parse pattern_params JSON string from DB into dict, or None."""
+    if raw is None:
+        return None
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else None
+    except (json.JSONDecodeError, TypeError):
+        return None
 
 
 class OptimizationServiceError(Exception):
@@ -99,6 +111,7 @@ class OptimizationService:
     def get_log(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = self._db.fetch_all(
             "SELECT ol.id, ol.rule_id, ol.session_id, ol.detected_pattern, "
+            "ol.pattern_key, ol.pattern_params, "
             "ol.affected_tokens, ol.potential_savings_rmb, "
             "ol.was_applied, ol.created_at, r.rule_name, r.severity "
             "FROM optimization_log ol "
@@ -111,6 +124,8 @@ class OptimizationService:
             "id": r["id"], "rule_name": r["rule_name"],
             "severity": r["severity"], "session_id": r["session_id"],
             "pattern": r["detected_pattern"],
+            "pattern_key": r.get("pattern_key"),
+            "pattern_params": _parse_pattern_params(r.get("pattern_params")),
             "affected_tokens": r["affected_tokens"],
             "savings_rmb": r["potential_savings_rmb"],
             "was_applied": bool(r["was_applied"]),

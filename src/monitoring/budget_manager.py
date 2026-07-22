@@ -21,8 +21,13 @@ def upsert_budget(db: Database, name: str, project_name: str | None = None,
 
 
 def get_all_budgets(db: Database) -> list[dict]:
+    """获取所有预算，包含最新支出数据。
+
+    使用单次批量 UPDATE 替代逐条 update_budget_spend 调用，消除 N+1 查询。
+    """
+    db.batch_update_all_budget_spends()
     rows = db.get_all_budgets()
-    results = []
+    results: list[dict] = []
     for r in rows:
         d = dict(r)
         limit = d["monthly_limit_rmb"]
@@ -79,27 +84,26 @@ def check_budget_thresholds(db: Database, budget_name: str) -> dict:
 
 
 def check_all_budgets(db: Database) -> list[dict]:
+    """检查所有启用的预算阈值 — 批量更新支出后统一查询，消除 N+1。"""
+    db.batch_update_all_budget_spends()
     rows = db.get_all_budgets()
-    results = []
+    results: list[dict] = []
     for r in rows:
         if not r["enabled"]:
             continue
-        db.update_budget_spend(r["name"])
-        updated = db.get_budget_by_name(r["name"])
-        if updated:
-            limit = updated["monthly_limit_rmb"]
-            spend = updated["current_spend_rmb"]
-            spend_pct = (spend / limit * 100) if limit > 0 else 0
-            status = _compute_status(
-                spend, limit, updated["warning_pct"], updated["critical_pct"], True
-            )
-            results.append({
-                "budget_name": updated["name"],
-                "status": status,
-                "spend_pct": round(spend_pct, 1),
-                "current_spend": spend,
-                "monthly_limit": limit,
-            })
+        limit = r["monthly_limit_rmb"]
+        spend = r["current_spend_rmb"]
+        spend_pct = (spend / limit * 100) if limit > 0 else 0
+        status = _compute_status(
+            spend, limit, r["warning_pct"], r["critical_pct"], True
+        )
+        results.append({
+            "budget_name": r["name"],
+            "status": status,
+            "spend_pct": round(spend_pct, 1),
+            "current_spend": spend,
+            "monthly_limit": limit,
+        })
     return results
 
 

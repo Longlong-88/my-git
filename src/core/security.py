@@ -29,35 +29,26 @@ from src.core.structured_logging import generate_request_id as _generate_uuid7
 # ── 密码哈希 (bcrypt, rounds=12) ────────────────────────────────────────────────
 
 
-class PasswordManager:
-    """密码管理器 — bcrypt 哈希与验证。
+def hash_password(password: str, rounds: int = 12) -> str:
+    """对明文密码进行 bcrypt 哈希。
 
-    用法::
+    bcrypt 内部自动截断超过 72 字节的密码, 并自动生成 salt。
 
-        hashed = PasswordManager.hash_password("my_password")
-        is_valid = PasswordManager.verify_password("my_password", hashed)
+    Args:
+        password: 明文密码 (至少 8 字符)
+        rounds:   bcrypt 计算轮数 (默认 12, 推荐生产环境 >= 12)
     """
+    # bcrypt 限制输入 <= 72 字节
+    password_bytes = password.encode("utf-8")[:72]
+    salt = bcrypt.gensalt(rounds=rounds)
+    return bcrypt.hashpw(password_bytes, salt).decode("utf-8")
 
-    @staticmethod
-    def hash_password(password: str, rounds: int = 12) -> str:
-        """对明文密码进行 bcrypt 哈希。
 
-        bcrypt 内部自动截断超过 72 字节的密码, 并自动生成 salt。
-
-        Args:
-            password: 明文密码 (至少 8 字符)
-            rounds:   bcrypt 计算轮数 (默认 12, 推荐生产环境 >= 12)
-        """
-        # bcrypt 限制输入 <= 72 字节
-        password_bytes = password.encode("utf-8")[:72]
-        salt = bcrypt.gensalt(rounds=rounds)
-        return bcrypt.hashpw(password_bytes, salt).decode("utf-8")
-    @staticmethod
-    def verify_password(plain_password: str, hashed_password: str) -> bool:
-        """验证明文密码与哈希值是否匹配。"""
-        password_bytes = plain_password.encode("utf-8")[:72]
-        hashed_bytes = hashed_password.encode("utf-8")
-        return bcrypt.checkpw(password_bytes, hashed_bytes)
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """验证明文密码与哈希值是否匹配。"""
+    password_bytes = plain_password.encode("utf-8")[:72]
+    hashed_bytes = hashed_password.encode("utf-8")
+    return bcrypt.checkpw(password_bytes, hashed_bytes)
 # ── RSA 密钥管理器 ─────────────────────────────────────────────────────────────
 
 
@@ -685,6 +676,36 @@ class RefreshTokenStore:
             return 0
         finally:
             session.close()
+
+    def rotate(
+        self,
+        old_jti: str,
+        raw_token: str,
+        jti: str,
+        user_id: int,
+        expires_at: datetime,
+    ) -> None:
+        """轮换刷新令牌：撤销旧令牌，颁发新令牌。
+
+        每次使用刷新令牌时调用此方法，确保旧令牌不能再次使用，
+        防止 Refresh Token 重放攻击。
+
+        Args:
+            old_jti:    旧令牌的 JWT ID (将被吊销)
+            raw_token:  新令牌的原始值 (SHA-256 哈希后存储)
+            jti:        新令牌的 JWT ID
+            user_id:    用户 ID
+            expires_at: 新令牌的过期时间
+        """
+        # 1. 撤销旧令牌 (旧令牌不可再用于刷新)
+        self.revoke_by_jti(old_jti)
+        # 2. 持久化新令牌
+        self.save(
+            user_id=user_id,
+            raw_token=raw_token,
+            jti=jti,
+            expires_at=expires_at,
+        )
 
 
 # ── 全局单例 ───────────────────────────────────────────────────────────────────

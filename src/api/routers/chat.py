@@ -17,6 +17,7 @@ from src.schemas.chat import (
     ChatSessionDetail,
     ChatSessionItem,
     ChatSuggestionList,
+    DiagnosisReport,
 )
 
 router = APIRouter()
@@ -100,3 +101,12 @@ def api_delete_session(session_id: Annotated[int, Path(ge=1, le=2_147_483_647)],
 @router.get("/chat/suggestions", response_model=ChatSuggestionList)
 def api_suggestions(svc=Depends(_get_service), _rate: None = Depends(rate_limit("chat"))):
     return {"suggestions": svc.get_suggestions()}
+
+
+@router.get("/chat/diagnosis", response_model=DiagnosisReport)
+def api_diagnosis(db=Depends(get_db), _rate: None = Depends(rate_limit("chat"))):
+    """主动诊断 — 在聊天页面加载时运行，返回异常检测 + 优化建议 + 预算预警 + 趋势分析。"""
+    from src.services.diagnosis_service import DiagnosisService
+
+    svc = DiagnosisService(db)
+    return svc.run()

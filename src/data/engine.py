@@ -36,12 +36,16 @@ def _get_engine_kwargs(database_url: str) -> dict:
 
     if database_url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
-        # Use 5 connections for SQLite pool (WAL mode allows concurrent reads)
-        kwargs["pool_size"] = 5
+        kwargs["pool_size"] = int(os.environ.get("COST_CONTROL_DB_POOL_SIZE", "5"))
+        # Note: SQLite uses SingletonThreadPool when check_same_thread=False,
+        # so pool_recycle/pool_timeout are not supported on this dialect.
     else:
         # PostgreSQL / other server dialects
-        kwargs["pool_size"] = int(os.environ.get("COST_CONTROL_DB_POOL_SIZE", "5"))
+        kwargs["pool_size"] = int(os.environ.get("COST_CONTROL_DB_POOL_SIZE", "10"))
+        kwargs["max_overflow"] = int(os.environ.get("COST_CONTROL_DB_MAX_OVERFLOW", "5"))
         kwargs["pool_pre_ping"] = True
+        kwargs["pool_recycle"] = int(os.environ.get("COST_CONTROL_DB_POOL_RECYCLE", "3600"))
+        kwargs["pool_timeout"] = int(os.environ.get("COST_CONTROL_DB_POOL_TIMEOUT", "30"))
 
     return kwargs
 

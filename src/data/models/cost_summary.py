@@ -1,4 +1,9 @@
-"""CostSummary 模型 — 按会话聚合的费用汇总。"""
+"""CostSummary 模型 — 按会话聚合的费用汇总。
+
+多租户: CostSummary 隶属于某个组织。
+"""
+
+from __future__ import annotations
 
 from datetime import datetime
 
@@ -12,12 +17,18 @@ from src.data.base import Base
 class CostSummaryModel(Base):
     __tablename__ = "cost_summaries"
     __table_args__ = (
+        sa.Index("idx_cost_summaries_created", "created_at"),
         sa.Index("idx_cost_summaries_project", "project_name"),
         sa.Index("idx_cost_summaries_project_created", "project_name", "created_at"),
         sa.Index("idx_cost_summaries_session", "session_id"),
+        sa.Index("idx_cost_summaries_org", "org_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    org_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True,
+        comment="所属组织 ID"
+    )
     session_id: Mapped[str] = mapped_column(
         String, ForeignKey("sessions.id"), unique=True, nullable=False
     )

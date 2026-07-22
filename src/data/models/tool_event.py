@@ -1,4 +1,9 @@
-"""ToolEvent 模型 — 记录会话中的每次工具调用。"""
+"""ToolEvent 模型 — 记录会话中的每次工具调用。
+
+多租户: ToolEvent 隶属于某个组织。
+"""
+
+from __future__ import annotations
 
 from datetime import datetime
 
@@ -14,9 +19,14 @@ class ToolEventModel(Base):
     __table_args__ = (
         sa.Index("idx_tool_events_session", "session_id"),
         sa.Index("idx_tool_events_session_tool", "session_id", "tool_name"),
+        sa.Index("idx_tool_events_org", "org_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    org_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True,
+        comment="所属组织 ID"
+    )
     session_id: Mapped[str] = mapped_column(
         String, ForeignKey("sessions.id"), nullable=False
     )

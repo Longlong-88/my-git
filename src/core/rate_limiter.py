@@ -110,7 +110,7 @@ class RateLimiter:
             "refresh": (10, 60),
             "me": (60, 60),
             # Chat
-            "chat": (30, 60),
+            "chat": (20, 60),
             # Agent
             "agent": (30, 60),
             "agent_execute": (10, 60),
@@ -119,8 +119,8 @@ class RateLimiter:
             # Projects / Sessions (cached / lightweight)
             "projects": (60, 60),
             "sessions": (60, 60),
-            # Analysis (read-heavy, cached)
-            "analysis": (60, 60),
+            # Analysis (计算密集，严格限流)
+            "analysis": (30, 60),
             "analysis_run": (10, 60),
             # Overview (cached)
             "overview": (60, 60),
@@ -132,9 +132,9 @@ class RateLimiter:
             # Settings
             "settings_read": (60, 60),
             "settings_write": (20, 60),
-            # Optimization
-            "optimization": (60, 60),
-            "optimization_write": (20, 60),
+            # Optimization (执行操作，严格限流)
+            "optimization": (10, 60),
+            "optimization_write": (10, 60),
             "auto_apply": (5, 60),
             # Organizations / Members / Invitations
             "organizations": (30, 60),
@@ -175,9 +175,22 @@ class RateLimiter:
         Returns:
             (allowed, retry_after_seconds) 元组
         """
+        import os
+
         max_tokens, window_seconds = self._config.get(
             limit_name, (5, 60),
         )
+
+        # ── Redis 后端（多进程/多实例共享限流状态）─────────────────────
+        backend = os.environ.get("COST_CONTROL_RATE_LIMITER_BACKEND", "memory")
+        if backend == "redis":
+            try:
+                from src.core.rate_limiter_redis import get_redis_rate_limiter
+                redis_limiter = get_redis_rate_limiter()
+                if redis_limiter.available:
+                    return redis_limiter.check(key, limit_name, max_tokens, window_seconds)
+            except Exception:
+                pass  # Redis 不可用，回退到内存模式
 
         with self._lock:
             # 定期清理过期桶
@@ -280,6 +293,55 @@ def rate_limit(limit_name: str):
             raise HTTPException(
                 status_code=429,
                 detail="请求过于频繁, 请稍后重试",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+    return _dependency
+
+
+def create_rate_limit_dependency(
+    max_tokens: int,
+    window_seconds: float,
+    limit_name: str | None = None,
+):
+    """工厂函数 — 创建自定义速率限制依赖, 无需预先配置。
+
+    与 ``rate_limit()`` 不同, 此函数允许调用方直接指定 max_tokens
+    和 window_seconds, 会自动注册到全局 RateLimiter 并返回 Depends 可调用对象。
+
+    用法::
+
+        from src.core.rate_limiter import create_rate_limit_dependency
+
+        @router.post("/expensive-operation")
+        async def expensive(
+            _rate: None = Depends(create_rate_limit_dependency(5, 60)),
+        ):
+            ...
+
+    Args:
+        max_tokens:     窗口内允许的最大请求数
+        window_seconds: 时间窗口 (秒)
+        limit_name:     限制名称 (可选, 默认自动生成唯一名称)
+
+    Returns:
+        FastAPI Depends 可调用对象
+    """
+    import uuid
+
+    name = limit_name or f"custom_{uuid.uuid4().hex[:8]}"
+    limiter = get_rate_limiter()
+    limiter.configure(name, max_tokens, window_seconds)
+
+    def _dependency(request: Request) -> None:
+        client_ip = _get_client_ip(request)
+        key = f"{name}:{client_ip}"
+
+        allowed, retry_after = limiter.check(key, name)
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="请求过于频繁，请稍后重试",
                 headers={"Retry-After": str(retry_after)},
             )
 

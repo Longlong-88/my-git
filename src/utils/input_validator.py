@@ -148,3 +148,33 @@ def safe_join_path(base_dir: str, *segments: str) -> Path:
         raise ValueError("结果路径越过了基础目录")
 
     return resolved
+
+
+# ── SQL Identifier Validation ───────────────────────────────────────────────
+
+_SQL_IDENTIFIER_RE = __import__("re").compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
+
+
+def validate_sql_identifier(name: str, *, allowed: frozenset[str] | None = None) -> str:
+    """Validate an SQL identifier (column/table name) against injection risks.
+
+    Only allows alphanumeric + underscore identifiers. Optionally restricts
+    to a whitelist of allowed names.
+
+    Args:
+        name: The identifier to validate.
+        allowed: Optional frozenset of permitted names. If provided, name must be in it.
+
+    Returns:
+        The validated identifier.
+
+    Raises:
+        ValueError: If the identifier is invalid or not in the allowed set.
+    """
+    if not _SQL_IDENTIFIER_RE.match(name):
+        raise ValueError(f"非法的 SQL 标识符：'{name}'（仅允许字母、数字和下划线）")
+
+    if allowed is not None and name not in allowed:
+        raise ValueError(f"SQL 标识符 '{name}' 不在允许列表中")
+
+    return name

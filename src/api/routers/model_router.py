@@ -5,7 +5,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from src.analysis.model_router import (
+    get_routing_stats,
+    log_routing_decision,
+    recommend_model,
+    score_complexity,
+)
 from src.api.dependencies import get_current_user, get_db
+from src.core.database import Database
 from src.core.rate_limiter import rate_limit
 from src.schemas.model_router import (
     ComplexityScoreRequest,
@@ -21,56 +28,68 @@ from src.schemas.model_router import (
 router = APIRouter()
 
 
-def _get_service(db=Depends(get_db)):
-    from src.services.model_router_service import ModelRouterService
-
-    return ModelRouterService(db)
-
-
 @router.post("/model-router/score", response_model=ComplexityScoreResponse)
 def api_score_complexity(
     body: ComplexityScoreRequest,
-    svc=Depends(_get_service),
     current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("model_router")),
 ):
-    return svc.score(body.prompt_text, body.tool_count)
+    return score_complexity(body.prompt_text, body.tool_count)
 
 
 @router.post("/model-router/recommend", response_model=RecommendModelResponse)
 def api_recommend_model(
     body: RecommendModelRequest,
-    svc=Depends(_get_service),
     current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("model_router")),
 ):
-    return svc.recommend(body.complexity_score, body.thresholds)
+    return recommend_model(body.complexity_score, body.thresholds)
 
 
 @router.post("/model-router/route", response_model=RouteResponse, status_code=201)
 def api_route(
     body: RouteRequest,
-    svc=Depends(_get_service),
+    db: Database = Depends(get_db),
     current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("model_router_write")),
 ):
+    if not body.session_id.strip():
+        raise HTTPException(status_code=422, detail="session_id is required")
     try:
-        return svc.route(body.session_id, body.prompt_text, body.tool_count, body.thresholds)
+        scoring = score_complexity(body.prompt_text, body.tool_count)
+        recommendation = recommend_model(scoring["complexity_score"], body.thresholds)
+        log_routing_decision(
+            db, body.session_id, body.prompt_text,
+            recommendation["model"], scoring["complexity_score"],
+        )
+        return {
+            "model": recommendation["model"],
+            "complexity_score": scoring["complexity_score"],
+            "reason": recommendation["reason"],
+            "logged": True,
+        }
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/model-router/stats", response_model=RoutingStatsResponse)
-def api_routing_stats(svc=Depends(_get_service), _rate: None = Depends(rate_limit("model_router"))):
-    return svc.get_stats()
+def api_routing_stats(
+    db: Database = Depends(get_db),
+    _rate: None = Depends(rate_limit("model_router")),
+):
+    """模型路由统计 — 公开端点（无需认证）。"""
+    return get_routing_stats(db)
 
 
 @router.get("/model-router/log", response_model=list[RouterLogEntry])
 def api_router_log(
     limit: int = Query(50, ge=1, le=500),
     session_id: str | None = Query(None),
-    svc=Depends(_get_service),
+    db: Database = Depends(get_db),
     current_user=Depends(get_current_user),
     _rate: None = Depends(rate_limit("model_router")),
 ):
-    return svc.get_log(limit=limit, session_id=session_id)
+    """路由决策日志 — 需认证。"""
+    return db.get_router_log(limit=limit, session_id=session_id)

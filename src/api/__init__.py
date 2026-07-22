@@ -15,11 +15,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api.exceptions import AppException
 from src.api.middleware.idempotency import IdempotencyMiddleware
 from src.api.middleware.logging_middleware import LoggingMiddleware
+from src.api.middleware.security_headers import SecurityHeadersMiddleware
 from src.api.swagger_theme import SWAGGER_CSS
 
 
@@ -213,8 +215,7 @@ def create_app() -> FastAPI:
         title="AI Cost Control Expert API",
         description="Cost tracking and budget management for Claude Code sessions",
         version="1.0.0",
-        docs_url=api_cfg.get("docs_url", "/docs"),
-        swagger_css_url="/api/v1/theme/swagger.css",
+        docs_url=None,  # 自定义 /docs 路由使用本地静态文件替代 CDN
         lifespan=lifespan,
     )
 
@@ -226,17 +227,28 @@ def create_app() -> FastAPI:
         else [
             "http://localhost:5173",
             "http://localhost:5174",
+            "http://localhost:5175",
+            "http://localhost:5176",
             "http://localhost:3000",
             "http://127.0.0.1:5173",
+            "http://127.0.0.1:5174",
+            "http://127.0.0.1:5175",
+            "http://127.0.0.1:5176",
         ]
     )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Content-Type", "Authorization", "X-Request-ID",
+            "Idempotency-Key", "Accept-Language",
+        ],
         allow_credentials=True,
     )
+
+    # ── OWASP 安全 Headers (HSTS / CSP / X-Frame-Options 等) ──────────
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # ── Gzip 响应压缩 (minimum_size=500 bytes, 小于此值的响应不压缩) ──────
     app.add_middleware(GZipMiddleware, minimum_size=500)
@@ -291,6 +303,11 @@ def create_app() -> FastAPI:
 
     _register_exception_handlers(app)
 
+    # ── 静态文件挂载 (Swagger UI 本地资源，避免 CDN 被阻) ─────────────
+    import os as _os
+    _static_dir = _os.path.join(_os.path.dirname(__file__), "..", "..", "static")
+    app.mount("/static", StaticFiles(directory=_static_dir), name="static")
+
     # ── Prometheus 指标初始化 ─────────────────────────────────────────
     # 必须在 app 完全启动前调用 (instrument() 会向 app 添加中间件)
     try:
@@ -314,6 +331,7 @@ def create_app() -> FastAPI:
         budgets,
         chat,
         config,
+        ingest,
         invitations,
         licenses,
         members,
@@ -329,7 +347,10 @@ def create_app() -> FastAPI:
         sessions,
         settings,
         subscriptions,
+        usage,
+        websocket,
     )
+    # ── v1 REST 路由 ─────────────────────────────────────────────────────
     prefix = "/api/v1"
     app.include_router(auth.router, prefix=prefix, tags=["Authentication"])
     app.include_router(overview.router, prefix=prefix, tags=["Overview"])
@@ -355,22 +376,75 @@ def create_app() -> FastAPI:
     app.include_router(audit.router, prefix=prefix, tags=["Audit Logs"])
     app.include_router(subscriptions.router, prefix=prefix, tags=["Subscription Plans"])
     app.include_router(licenses.router, prefix=prefix, tags=["License Keys"])
+    app.include_router(usage.router, prefix=prefix, tags=["Usage & Billing"])
+    app.include_router(ingest.router, prefix=prefix, tags=["Data Ingestion"])
 
-    # ── Apple-design Swagger CSS endpoint ─────────────────────────────
+    # ── WebSocket 路由 (无 /api/v1 前缀，直接挂载在 /ws/*) ──────────────
+    app.include_router(websocket.router, tags=["WebSocket"])
+
+    # ── API v2 子应用挂载 ───────────────────────────────────────────────
+    try:
+        from src.api.v2 import create_v2_app
+        v2_app = create_v2_app()
+        app.mount("/api/v2", v2_app)
+        import logging
+        logging.getLogger("cost_control.api").info("API v2 已挂载: /api/v2")
+    except Exception:
+        import logging
+        logging.getLogger("cost_control.api").exception(
+            "API v2 初始化失败，仅 v1 可用",
+        )
+
+    # ── 自定义 Swagger UI 路由 (本地静态文件，避免 CDN 被阻) ────────────
+    from fastapi.openapi.docs import get_swagger_ui_html
+
+    docs_path = api_cfg.get("docs_url", "/docs")
+
+    @app.get(docs_path, include_in_schema=False)
+    async def custom_swagger_ui_html(request: Request):
+        root_path = request.scope.get("root_path", "")
+        openapi_url = root_path + app.openapi_url
+        return get_swagger_ui_html(
+            openapi_url=openapi_url,
+            title=f"{app.title} - Swagger UI",
+            swagger_js_url="/static/swagger-ui/swagger-ui-bundle.js",
+            swagger_css_url="/static/swagger-ui/combined.css",
+            swagger_favicon_url="https://fastapi.tiangolo.com/img/favicon.png",
+        )
+
+    # ── Apple-design Swagger CSS endpoint (保留独立备用) ─────────────────
     @app.get("/api/v1/theme/swagger.css", include_in_schema=False)
     async def swagger_css():
         return PlainTextResponse(content=SWAGGER_CSS, media_type="text/css")
 
-    # ── Health check endpoint ─────────────────────────────────────────
+    # ── Health check endpoints ────────────────────────────────────────
     @app.get("/health", include_in_schema=False)
     async def health_check():
+        """Liveness probe — 仅验证进程存活，始终返回 200。"""
+        return {"status": "ok", "version": "1.0.0"}
+
+    @app.get("/ready", include_in_schema=False)
+    async def readiness_check():
+        """Readiness probe — 验证所有关键依赖可用。
+
+        返回 200 表示可以接收流量，503 表示不可用。
+        检查项：数据库连通性、Redis（如配置）。
+        """
         from src.core.database import get_db as _health_db
+
         db_ok = True
         try:
-            _health_db()
+            _health_db().execute("SELECT 1")
         except Exception:
             db_ok = False
-        return {"status": "ok", "version": "1.0.0", "db_connected": db_ok}
+
+        if not db_ok:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "unhealthy", "version": "1.0.0", "db_connected": False},
+            )
+
+        return {"status": "ok", "version": "1.0.0", "db_connected": True}
 
     # ── API version info endpoint ──────────────────────────────────────
     from src.api.versioning import get_version_info

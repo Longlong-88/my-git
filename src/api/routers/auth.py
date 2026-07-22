@@ -22,11 +22,13 @@ from src.api.dependencies import get_current_user, get_session
 from src.api.exceptions import AuthenticationError, ConflictError
 from src.core.rate_limiter import rate_limit
 from src.core.security import (
-    PasswordManager,
     get_jwt_handler,
     get_refresh_token_store,
+    hash_password,
+    verify_password,
 )
 from src.core.structured_logging import LogContext, get_structured_logger
+from src.data.models.organization import OrganizationModel
 from src.data.models.user import UserModel
 from src.schemas.auth import (
     LoginRequest,
@@ -76,7 +78,7 @@ def _build_user_response(user: UserModel) -> dict[str, Any]:
     response_model=UserResponse,
     status_code=201,
     summary="用户注册",
-    description="创建新用户账户。邮箱和用户名必须唯一。",
+    description="创建新用户账户。邮箱和用户名必须唯一。自动创建默认组织。",
 )
 async def api_register(
     body: RegisterRequest,
@@ -104,18 +106,42 @@ async def api_register(
         raise ConflictError("该用户名已被使用")
 
     # 创建用户
-    hashed = PasswordManager.hash_password(body.password)
+    hashed = hash_password(body.password)
     user = UserModel(
         email=body.email.lower().strip(),
         username=body.username.strip(),
         hashed_password=hashed,
     )
     session.add(user)
+    session.flush()  # 获取 user.id 但不提交
+
+    # 自动创建默认组织
+    from src.services.organization_service import get_organization_service
+    org_svc = get_organization_service()
+
+    org_name = f"{user.username} 的工作区"
+    org_slug = f"{user.username}-workspace"
+
+    # 确保 slug 唯一
+    counter = 1
+    while session.query(OrganizationModel).filter(OrganizationModel.slug == org_slug).first():
+        org_slug = f"{user.username}-workspace-{counter}"
+        counter += 1
+
+    org = org_svc.create_organization(
+        session, user,
+        name=org_name,
+        slug=org_slug,
+        description="默认组织",
+    )
+
+    # 设置用户的默认活跃组织
+    user.last_active_org_id = org.id
     session.commit()
     session.refresh(user)
 
     logger.info(
-        "用户已注册（id=%d, email=%s）", user.id, user.email,
+        "用户已注册（id=%d, email=%s, default_org=%d）", user.id, user.email, org.id,
     )
     return _build_user_response(user)
 
@@ -161,7 +187,7 @@ async def api_login(
         )
 
     # 验证密码
-    if not PasswordManager.verify_password(body.password, user.hashed_password):
+    if not verify_password(body.password, user.hashed_password):
         # 递增失败计数
         user.failed_login_attempts += 1
         if user.failed_login_attempts >= 5:
@@ -214,7 +240,7 @@ async def api_login(
         "expires_in": jwt_handler._access_expire * 60,  # 转换为秒
     }
     response = JSONResponse(content=token_data)
-    _set_auth_cookies(response, access_token, refresh_token)
+    _set_auth_cookies(response, access_token, refresh_token, request)
     return response
 
 
@@ -231,6 +257,7 @@ async def api_login(
 )
 async def api_refresh(
     body: RefreshRequest,
+    request: Request,
     session: Session = Depends(get_session),
     _rate: None = Depends(rate_limit("refresh")),
 ) -> JSONResponse:
@@ -255,9 +282,6 @@ async def api_refresh(
     if user is None or not user.is_active:
         raise AuthenticationError("用户不存在或已被禁用")
 
-    # 令牌轮换: 吊销旧 Refresh Token
-    token_store.revoke_by_jti(old_jti)
-
     # 签发新令牌对 — 恢复组织上下文
     extra_claims = _build_org_extra_claims(session, user)
     access_token = jwt_handler.create_access_token(
@@ -266,15 +290,16 @@ async def api_refresh(
     )
     new_refresh_token = jwt_handler.create_refresh_token(user_id=user_id)
 
-    # 持久化新 Refresh Token
+    # 令牌轮换: 吊销旧令牌并持久化新令牌 (防 Refresh Token 重放攻击)
     new_payload = jwt_handler.decode_token(new_refresh_token, token_type="refresh")
     new_jti = new_payload["jti"]
     new_exp = datetime.fromtimestamp(new_payload["exp"], tz=UTC)
 
-    token_store.save(
-        user_id=user_id,
+    token_store.rotate(
+        old_jti=old_jti,
         raw_token=new_refresh_token,
         jti=new_jti,
+        user_id=user_id,
         expires_at=new_exp,
     )
 
@@ -287,7 +312,7 @@ async def api_refresh(
         "expires_in": jwt_handler._access_expire * 60,
     }
     response = JSONResponse(content=token_data)
-    _set_auth_cookies(response, access_token, new_refresh_token)
+    _set_auth_cookies(response, access_token, new_refresh_token, request)
     return response
 
 
@@ -458,8 +483,13 @@ def _build_org_extra_claims(
             )
             if org_role:
                 return {"role": org_role, "org_id": user.last_active_org_id}
-        except Exception:
-            pass
+        except Exception as exc:
+            import logging
+            _log = logging.getLogger(__name__)
+            _log.warning(
+                "获取用户组织角色失败 — user=%s org_id=%s: %s",
+                user.id, user.last_active_org_id, exc,
+            )
 
     return {"role": "user"}
 
@@ -471,22 +501,17 @@ _COOKIE_SECURE = True   # 生产环境 HTTPS only
 _COOKIE_PATH = "/api/v1"
 
 
-def _set_auth_cookies(response: JSONResponse, access_token: str, refresh_token: str) -> None:
+def _set_auth_cookies(
+    response: JSONResponse, access_token: str, refresh_token: str, request: Request,
+) -> None:
     """在响应中设置 access_token 和 refresh_token 为 HttpOnly Cookie。
 
     - access_token: 短期 (浏览器会话级, 实际过期由 JWT exp 控制)
     - refresh_token: 长期 (7 天, 用于令牌轮换)
     - SameSite=Lax: 允许同站导航携带, 阻止 CSRF 跨站请求
-    - Secure=True: 生产仅 HTTPS (可通过环境变量覆盖)
+    - Secure: 根据实际请求协议动态判断 (HTTPS → True, HTTP → False)
     """
-    import os
-
-    # 生产环境强制 Secure=True，仅 dev/staging 可通过环境变量禁用
-    env = os.environ.get("COST_CONTROL_ENV", "production").lower()
-    if env in ("dev", "development", "staging"):
-        secure = os.environ.get("COST_CONTROL_COOKIE_SECURE", str(_COOKIE_SECURE)).lower() != "false"
-    else:
-        secure = True  # 生产环境始终 HTTPS only
+    secure = request.url.scheme == "https"
 
     response.set_cookie(
         key="access_token",

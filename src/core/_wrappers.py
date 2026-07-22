@@ -53,6 +53,9 @@ class _RowProxy:
     def __contains__(self, key):
         return key in self._mapping
 
+    def get(self, key, default=None):
+        return self._mapping.get(key, default)
+
     def __repr__(self):
         return f"RowProxy({dict(self._mapping)})"
 

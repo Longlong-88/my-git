@@ -72,3 +72,63 @@ class RuleTemplate(BaseModel):
     threshold: float
     suggestion: str
     severity: str = Field(..., pattern=r"^(low|medium|high|critical)$")
+
+
+# ── 操作执行 (Action Executor) ───────────────────────────────────────────
+
+
+class ExecuteResult(BaseModel):
+    """单条优化操作执行结果。"""
+
+    log_id: int | None = None
+    action_id: int | None = None
+    action_type: str = ""
+    rule_name: str = ""
+    status: str = Field("", description="applied | dry_run | skipped | failed")
+    preview: str = ""
+    savings_rmb: float = 0.0
+    dry_run: bool = False
+    reason: str | None = None
+
+
+class BatchExecuteRequest(BaseModel):
+    """批量执行请求体。"""
+
+    log_ids: list[int] = Field(..., min_length=1, max_length=100)
+    dry_run: bool = False
+
+
+class BatchExecuteResult(BaseModel):
+    """批量执行结果。"""
+
+    executed: int = 0
+    skipped: int = 0
+    total_actions: int = 0
+    results: list[ExecuteResult] = Field(default_factory=list)
+    total_savings_rmb: float = 0.0
+    dry_run: bool = False
+
+
+class OptimizationActionItem(BaseModel):
+    """优化操作历史条目。"""
+
+    id: int
+    log_id: int
+    rule_id: int
+    rule_name: str = ""
+    action_type: str
+    action_params: dict = Field(default_factory=dict)
+    status: str
+    result_summary: str = ""
+    savings_achieved_rmb: float = 0.0
+    detected_pattern: str = ""
+    created_at: str = ""
+    applied_at: str | None = None
+
+
+class RevertResult(BaseModel):
+    """回滚操作结果。"""
+
+    action_id: int
+    status: str
+    log_id: int | None = None
