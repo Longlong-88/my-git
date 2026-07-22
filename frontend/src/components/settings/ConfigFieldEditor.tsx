@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GlassInput } from "@/components/ui/glass-input";
-import { GlassButton } from "@/components/ui/glass-button";
-import { GlassCard } from "@/components/ui/glass-card";
+import { Toggle } from "@/components/ui/toggle";
+import { AppleInput } from "@/components/ui/apple-input";
+import { AppleButton } from "@/components/ui/apple-button";
+import { AppleCard } from "@/components/ui/apple-card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -65,25 +66,11 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
     return (
       <div className={cn("flex items-center justify-between py-2", depth > 0 && "ml-4")}>
         <span className="text-sm text-muted-foreground min-w-[120px]">{label}</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={value}
+        <Toggle
+          pressed={value}
+          onPressedChange={(pressed) => onChange(pressed)}
           disabled={disabled}
-          className={cn(
-            "relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer",
-            value ? "bg-[var(--brand-accent)]" : "bg-muted/50",
-            disabled && "opacity-50 cursor-not-allowed",
-          )}
-          onClick={() => onChange(!value)}
-        >
-          <span
-            className={cn(
-              "pointer-events-none inline-block size-4 rounded-full bg-white shadow transition-transform",
-              value ? "translate-x-4" : "translate-x-0",
-            )}
-          />
-        </button>
+        />
       </div>
     );
   }
@@ -93,7 +80,7 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
     return (
       <div className={cn("flex items-center justify-between py-2 gap-3", depth > 0 && "ml-4")}>
         <span className="text-sm text-muted-foreground shrink-0 min-w-[120px]">{label}</span>
-        <GlassInput
+        <AppleInput
           type="number"
           value={String(value)}
           onChange={(e) => {
@@ -134,7 +121,7 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
       <div className={cn("flex items-center justify-between py-2 gap-3", depth > 0 && "ml-4")}>
         <span className="text-sm text-muted-foreground shrink-0 min-w-[120px]">{label}</span>
         <div className="flex items-center gap-1">
-          <GlassInput
+          <AppleInput
             value={displayValue}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled || (masked && !showSensitive)}
@@ -142,15 +129,15 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
             type={showSensitive ? "text" : (sensitive || masked) ? "password" : "text"}
           />
           {(sensitive || masked) && (
-            <GlassButton
-              glassVariant="ghost"
+            <AppleButton
+              variant="ghost"
               size="sm"
               className="px-1.5"
               onClick={() => setShowSensitive(!showSensitive)}
               disabled={disabled}
             >
               {showSensitive ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-            </GlassButton>
+            </AppleButton>
           )}
         </div>
       </div>
@@ -166,7 +153,7 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
         <span className="text-sm text-muted-foreground block mb-1">{label}</span>
         {items.map((item, i) => (
           <div key={i} className="flex items-center gap-1">
-            <GlassInput
+            <AppleInput
               value={String(item ?? "")}
               onChange={(e) => {
                 const next = [...items];
@@ -181,23 +168,23 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
               disabled={disabled}
               className="flex-1 text-sm"
             />
-            <GlassButton
-              glassVariant="ghost" size="sm" className="text-destructive"
+            <AppleButton
+              variant="ghost" size="sm" className="text-destructive"
               onClick={() => onChange(items.filter((_, j) => j !== i))}
               disabled={disabled}
             >
               <Trash2 className="size-3.5" />
-            </GlassButton>
+            </AppleButton>
           </div>
         ))}
         {isSimple && (
-          <GlassButton
-            glassVariant="outlined" size="sm"
+          <AppleButton
+            variant="outlined" size="sm"
             onClick={() => onChange([...items, typeof items[0] === "number" ? 0 : ""])}
             disabled={disabled}
           >
             <Plus className="size-3 mr-1" />{t("settings.addItem")}
-          </GlassButton>
+          </AppleButton>
         )}
       </div>
     );
@@ -216,7 +203,7 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
     return (
       <div className={cn("space-y-0.5 py-2", depth > 0 && "ml-4")}>
         <span className="text-sm font-medium text-muted-foreground block mb-2">{label}</span>
-        <GlassCard className="p-3 space-y-0.5">
+        <AppleCard className="p-3 space-y-0.5">
           {entries.map(([subKey, subValue]) => (
             <ConfigFieldEditor
               key={subKey}
@@ -234,7 +221,7 @@ export default function ConfigFieldEditor({ field, onChange, disabled }: Props) 
               }}
             />
           ))}
-        </GlassCard>
+        </AppleCard>
       </div>
     );
   }

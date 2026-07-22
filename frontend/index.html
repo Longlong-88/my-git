@@ -3,25 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="AI Cost Control Expert — Intelligent AI cost management and optimization platform for enterprise teams" />
     <meta name="theme-color" content="#0071e3" />
     <meta name="color-scheme" content="light dark" />
     <link rel="manifest" href="/manifest.json" />
+
+    <!-- DNS 预解析 — 减少外部资源连接延迟 -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+
+    <!-- Preconnect — 提前建立连接 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <!-- 关键字体 — display=swap 确保不阻塞渲染 -->
     <link
-      rel="preconnect"
-      href="https://fonts.googleapis.com"
-    />
-    <link
-      rel="preconnect"
-      href="https://fonts.gstatic.com"
-      crossorigin
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- 预加载关键资源 — Vite 会自动注入 modulepreload -->
     <title>AI Cost Control Expert</title>
   </head>
   <body class="font-sans antialiased">

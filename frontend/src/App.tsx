@@ -11,6 +11,7 @@ import { PageLoading } from "@/components/page-loading";
 
 const LoginPage = lazy(() => import("@/pages/login"));
 const DashboardPage = lazy(() => import("@/pages/dashboard"));
+const OnboardingPage = lazy(() => import("@/pages/onboarding"));
 const SessionsPage = lazy(() => import("@/pages/sessions/index"));
 const SessionDetailPage = lazy(() => import("@/pages/sessions/detail"));
 const ProjectsPage = lazy(() => import("@/pages/projects/index"));
@@ -58,6 +59,16 @@ function App() {
             />
             <Route element={<AuthGuard />}>
               <Route element={<AppLayout />}>
+                <Route
+                  path="onboarding"
+                  element={
+                    <ErrorBoundary>
+                      <Suspense fallback={<PageLoading />}>
+                        <OnboardingPage />
+                      </Suspense>
+                    </ErrorBoundary>
+                  }
+                />
                 <Route
                   index
                   element={

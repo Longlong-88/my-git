@@ -13,11 +13,6 @@ export interface MessageResponse {
 
 /* ==================== 认证 ==================== */
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
 export interface RegisterRequest {
   email: string;
   username: string;
@@ -39,10 +34,6 @@ export interface UserResponse {
   is_superuser: boolean;
   last_login: string | null;
   created_at: string;
-}
-
-export interface RefreshRequest {
-  refresh_token: string;
 }
 
 /* ==================== 概览 (Overview) ==================== */
@@ -144,6 +135,8 @@ export interface BudgetItem {
   last_alert_level: string | null;
   spend_pct: number;
   status: string;
+  days_elapsed?: number;
+  days_remaining?: number;
 }
 
 export interface BudgetDetail extends BudgetItem {
@@ -165,8 +158,14 @@ export interface BudgetCreate {
   notification_channels?: string;
 }
 
-export interface BudgetToggle {
-  enabled: boolean;
+export interface BudgetUpdate {
+  name?: string;
+  project_name?: string;
+  monthly_limit?: number;
+  warning_pct?: number;
+  critical_pct?: number;
+  enabled?: boolean;
+  notification_channels?: string;
 }
 
 /* ==================== 告警 (Alerts) ==================== */
@@ -268,6 +267,8 @@ export interface OptimizationLogItem {
   severity: string;
   session_id: string;
   pattern: string;
+  pattern_key?: string | null;
+  pattern_params?: Record<string, string | number> | null;
   affected_tokens: number;
   savings_rmb: number;
   was_applied: boolean;
@@ -303,8 +304,10 @@ export interface ForecastPoint {
   day_offset: number;
   date: string;
   predicted_cost: number;
-  ci_lower: number;
-  ci_upper: number;
+  /** 可为 null（后端 float | None） */
+  ci_lower: number | null;
+  /** 可为 null（后端 float | None） */
+  ci_upper: number | null;
   method: string;
 }
 
@@ -312,20 +315,35 @@ export interface ForecastResponse {
   method: string;
   forecast_days: number;
   data_points_used: number;
-  last_historical_date: string;
+  /** 可为 null（后端 str | None） */
+  last_historical_date: string | null;
   predictions: ForecastPoint[];
 }
 
 export interface AnomalyResult {
-  session_id: string;
+  session_id?: string | null;
+  date?: string | null;
   metric: string;
   value: number;
   score: number;
   mean: number;
   method: string;
   severity: string;
-  cost_rmb: number;
-  tokens: number;
+  cost_rmb?: number | null;
+  tokens?: number | null;
+  anomaly_type?: string | null;
+  daily_type?: string | null;
+  spike_date?: string | null;
+  drop_date?: string | null;
+  contributors?: AnomalyContributor[];
+}
+
+export interface AnomalyContributor {
+  project: string;
+  model: string;
+  cost: number;
+  session_count: number;
+  percentage: number;
 }
 
 /* ==================== 设置 (Settings) ==================== */
@@ -516,11 +534,6 @@ export interface RouterLogEntry {
 
 /* ==================== Chat With Data ==================== */
 
-export interface ChatAskRequest {
-  session_id?: number;
-  question: string;
-}
-
 export interface ChartConfig {
   chart_type: string;
   title: string;
@@ -578,6 +591,26 @@ export interface ChatDeleteResult {
   detail: string;
 }
 
+export interface DiagnosisFinding {
+  type: "anomaly" | "model_optimization" | "budget" | "trend";
+  severity: "critical" | "warning" | "info";
+  title: string;
+  description: string;
+  estimated_savings_rmb: number;
+  follow_up_question: string;
+  details: Record<string, unknown>;
+}
+
+export interface DiagnosisReport {
+  findings: DiagnosisFinding[];
+  summary: {
+    text: string;
+    counts: { critical: number; warning: number; info: number };
+    total_potential_savings_rmb: number;
+  };
+  generated_at: string;
+}
+
 /* ==================== Optimization 补充 ==================== */
 
 export interface OptimizationSavingsItem {
@@ -621,14 +654,66 @@ export interface MarkAppliedResult {
   applied: boolean;
 }
 
+export interface ExecuteResult {
+  log_id: number | null;
+  action_id: number | null;
+  action_type: string;
+  rule_name: string;
+  status: string;
+  preview: string;
+  savings_rmb: number;
+  dry_run: boolean;
+  reason: string | null;
+}
+
+export interface BatchExecuteRequest {
+  log_ids: number[];
+  dry_run: boolean;
+}
+
+export interface BatchExecuteResult {
+  executed: number;
+  skipped: number;
+  total_actions: number;
+  results: ExecuteResult[];
+  total_savings_rmb: number;
+  dry_run: boolean;
+}
+
+export interface OptimizationActionItem {
+  id: number;
+  log_id: number;
+  rule_id: number;
+  rule_name: string;
+  action_type: string;
+  action_params: Record<string, unknown>;
+  status: string;
+  result_summary: string;
+  savings_achieved_rmb: number;
+  detected_pattern: string;
+  created_at: string;
+  applied_at: string | null;
+}
+
+export interface RevertResult {
+  action_id: number;
+  status: string;
+  log_id: number | null;
+}
+
 /* ==================== Analysis 补充 ==================== */
 
 export interface RecommendationItem {
   category: string;
   title: string;
+  title_key?: string;
   description: string;
+  pattern_key?: string;
+  pattern_params?: Record<string, string | number>;
   potential_savings: number;
   priority: string;
+  actionable?: boolean;
+  session_id?: string;
 }
 
 export interface SavingsPotential {
@@ -690,6 +775,13 @@ export interface AnomalyItem {
   severity: string;
 }
 
+/** 后端 /analysis/anomalies 返回的按类别分组结构 */
+export interface AnomaliesByCategory {
+  cost_anomalies?: AnomalyItem[];
+  token_anomalies?: AnomalyItem[];
+  tool_anomalies?: AnomalyItem[];
+}
+
 export interface AnalysisCycleResult {
   anomalies_found: number;
   rules_triggered: number;
@@ -700,17 +792,57 @@ export interface AnalysisCycleResult {
 
 export interface ForecastBacktestResult {
   method: string;
-  mape: number;
-  rmse: number;
+  /** 可为 null（无历史数据时） */
+  mape: number | null;
+  /** 可为 null（无历史数据时） */
+  rmse: number | null;
   holdout_days: number;
 }
 
 export interface AnomalySummaryResult {
   method: string;
   total_anomalies: number;
-  unique_sessions: number;
+  unique_sessions?: number;
   by_severity: Record<string, number>;
-  by_metric: Record<string, number>;
+  by_metric?: Record<string, number>;
+  by_type?: Record<string, number>;
+  has_severe_anomalies?: boolean;
+  baseline?: {
+    weekday: number;
+    weekend: number;
+    overall: number;
+  };
+  spike_pattern?: {
+    detected: boolean;
+    spike_date: string;
+    drop_date: string;
+    spike_cost: number;
+    drop_cost: number;
+    spike_ratio: number;
+    drop_ratio: number;
+    severity: string;
+    contributors?: AnomalyContributor[];
+  };
+  insufficient_data?: boolean;
+}
+
+export interface AnomalyDashboardSummary {
+  has_anomalies: boolean;
+  has_severe_anomalies: boolean;
+  total_count: number;
+  display_anomalies: AnomalyDisplayItem[];
+  session_anomaly_count: number;
+  daily_anomaly_count: number;
+  summary: string;
+}
+
+export interface AnomalyDisplayItem {
+  type: string;
+  title: string;
+  description: string;
+  severity: string;
+  date: string;
+  contributors: AnomalyContributor[];
 }
 
 /* ==================== Settings types now defined in Settings section above ==================== */
@@ -832,9 +964,25 @@ export interface AgentExecutionItem {
 }
 
 export interface AgentAnalyzeResult {
-  plan_id: number;
-  bottlenecks_found: number;
-  total_savings_estimate_rmb: number;
+  bottlenecks: Array<{
+    category: string;
+    severity: string;
+    title: string;
+    description: string;
+    estimated_monthly_impact_rmb: number;
+    evidence: string;
+    suggestion: string;
+  }>;
+  metrics_summary: {
+    table_row_counts: Record<string, number>;
+    avg_cache_hit_rate: number;
+    model_count: number;
+    tool_types: number;
+    rule_findings_count: number;
+    anomaly_count: number;
+  };
+  llm_used: boolean;
+  llm_provider: string | null;
 }
 
 export interface AgentExecuteResult {

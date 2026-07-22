@@ -10,7 +10,7 @@ const AUTH_FILE = path.join(__dirname, ".auth/user.json");
  * Auth setup: registers a test user and saves the authentication state.
  * Runs before all other E2E tests (see playwright.config.ts dependencies).
  */
-setup("register and authenticate", async ({ request }) => {
+setup("register and authenticate", async ({ request, page }) => {
   const API_BASE = "http://localhost:8000/api/v1";
 
   // Try to register (may fail if user already exists — that's fine)
@@ -34,13 +34,7 @@ setup("register and authenticate", async ({ request }) => {
   expect(loginResp.status()).toBe(200);
   const tokens = await loginResp.json();
 
-  // Save auth state for subsequent tests
-  await setup.context().storageState({
-    path: AUTH_FILE,
-  });
-
-  // Also store tokens in localStorage via page
-  const page = await setup.context().newPage();
+  // Save auth state for subsequent tests (via page context)
   await page.goto("/login");
 
   await page.evaluate(
@@ -54,5 +48,7 @@ setup("register and authenticate", async ({ request }) => {
     },
   );
 
-  await page.close();
+  await page.context().storageState({
+    path: AUTH_FILE,
+  });
 });

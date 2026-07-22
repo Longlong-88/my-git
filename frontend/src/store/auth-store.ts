@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { authApi, setTokens, clearTokens } from "@/services/api";
 import { notify } from "@/lib/toast";
 import { ApiError } from "@/services/client";
+import i18n from "@/i18n";
 import type { UserResponse } from "@/types/api";
 
 interface AuthState {
@@ -9,19 +10,22 @@ interface AuthState {
   refreshToken: string | null;
   user: UserResponse | null;
   isAuthenticated: boolean;
+  isInitialized: boolean;  // Cookie 验证是否已完成
 
   login: (email: string, password: string) => Promise<void>;
   register: (body: import("@/types/api").RegisterRequest) => Promise<void>;
   logout: () => void;
   fetchUser: () => Promise<void>;
   setAuth: (access: string, refresh: string) => void;
+  initialize: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-  accessToken: localStorage.getItem("access_token"),
-  refreshToken: localStorage.getItem("refresh_token"),
+  accessToken: null,  // HttpOnly Cookie 自动携带，JS 不可读
+  refreshToken: null,
   user: null,
-  isAuthenticated: !!localStorage.getItem("access_token"),
+  isAuthenticated: false,  // 启动时通过 initialize() 验证
+  isInitialized: false,
 
   login: async (email: string, password: string) => {
     try {
@@ -34,7 +38,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       // 登录成功后自动获取用户信息
       await get().fetchUser();
-      notify.success("登录成功");
+      notify.success(i18n.t("auth.notify.loginSuccess"));
     } catch (error) {
       // 登录失败时清除可能残留的 token 并重新抛出错误，让调用方可以显示错误信息
       clearTokens();
@@ -56,7 +60,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       // 注册成功后自动获取用户信息
       await get().fetchUser();
-      notify.success("注册成功");
+      notify.success(i18n.t("auth.notify.registerSuccess"));
     } catch (error) {
       // 注册失败时清除可能残留的 token 并重新抛出错误，让调用方可以显示错误信息
       clearTokens();
@@ -70,7 +74,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     authApi.logout().catch(() => {});
     clearTokens();
     set({ accessToken: null, refreshToken: null, user: null, isAuthenticated: false });
-    notify.info("已退出登录");
+    notify.info(i18n.t("auth.notify.loggedOut"));
   },
 
   fetchUser: async () => {
@@ -93,5 +97,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       refreshToken: refresh,
       isAuthenticated: true,
     });
+  },
+
+  /** 应用启动时验证 HttpOnly Cookie 有效性 */
+  initialize: async () => {
+    try {
+      await authApi.me();
+      set({ isAuthenticated: true, isInitialized: true });
+    } catch {
+      set({ isAuthenticated: false, isInitialized: true });
+    }
   },
 }));

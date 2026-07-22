@@ -75,6 +75,9 @@ export const budgetsApi = {
   detail: (id: number) => request<T.BudgetDetail>(`/budgets/${id}`),
   create: (body: T.BudgetCreate) =>
     request<T.BudgetItem>("/budgets", { method: "POST", body }),
+  /** 更新预算 — 复用 POST upsert 端点（ON CONFLICT(name) DO UPDATE） */
+  update: (_id: number, body: T.BudgetUpdate) =>
+    request<T.BudgetItem>("/budgets", { method: "POST", body }),
   toggle: (id: number, enabled: boolean) =>
     request<T.BudgetItem>(`/budgets/${id}/toggle`, { method: "PUT", body: { enabled } }),
   delete: (id: number) =>
@@ -120,6 +123,22 @@ export const optimizationApi = {
     request<T.AutoApplyResult>("/optimization/auto-apply", { method: "POST", body }),
   markApplied: (logId: number) =>
     request<T.MarkAppliedResult>(`/optimization/log/${logId}/mark-applied`, { method: "POST" }),
+  executeFinding: (logId: number, dryRun?: boolean) =>
+    request<T.ExecuteResult>(`/optimization/execute/${logId}`, {
+      method: "POST", params: { dry_run: String(dryRun ?? false) },
+    }),
+  previewExecution: (logId: number) =>
+    request<T.ExecuteResult>(`/optimization/execute/${logId}/preview`, { method: "POST" }),
+  batchExecute: (body: T.BatchExecuteRequest) =>
+    request<T.BatchExecuteResult>("/optimization/batch-execute", { method: "POST", body }),
+  actionHistory: (limit?: number, offset?: number) =>
+    request<T.OptimizationActionItem[]>("/optimization/actions", {
+      params: { limit, offset },
+    }),
+  actionsByLog: (logId: number) =>
+    request<T.OptimizationActionItem[]>(`/optimization/actions/by-log/${logId}`),
+  revertAction: (actionId: number) =>
+    request<T.RevertResult>(`/optimization/actions/${actionId}/revert`, { method: "POST" }),
 };
 
 /* ==================== Analysis ==================== */
@@ -136,8 +155,9 @@ export const analysisApi = {
   savingsSummary: () => request<T.SavingsSummary>("/analysis/savings-summary"),
   savingsTrend: (days?: number) =>
     request<T.SavingsTrendItem[]>("/analysis/savings-trend", { params: { days } }),
+  /** 后端返回按类别分组的异常对象 { cost_anomalies, token_anomalies, tool_anomalies }，非扁平数组 */
   anomalies: (threshold?: number, windowDays?: number) =>
-    request<T.AnomalyItem[]>("/analysis/anomalies", {
+    request<T.AnomaliesByCategory>("/analysis/anomalies", {
       params: { threshold, window_days: windowDays },
     }),
   runCycle: () =>
@@ -174,6 +194,18 @@ export const analyticsApi = {
   anomaliesSummary: (method?: string, threshold?: number, windowDays?: number) =>
     request<T.AnomalySummaryResult>("/anomalies/summary", {
       params: { method, threshold, window_days: windowDays },
+    }),
+  dailyAnomalies: (windowDays?: number) =>
+    request<T.AnomalySummaryResult>("/anomalies/daily", {
+      params: { window_days: windowDays },
+    }),
+  spikePattern: (lookbackDays?: number) =>
+    request<{ detected: boolean }>("/anomalies/spike-pattern", {
+      params: { lookback_days: lookbackDays },
+    }),
+  anomalyDashboardSummary: (windowDays?: number) =>
+    request<T.AnomalyDashboardSummary>("/anomalies/dashboard-summary", {
+      params: { window_days: windowDays },
     }),
 };
 
@@ -363,6 +395,7 @@ export const chatApi = {
   deleteSession: (sessionId: number) =>
     request<T.ChatDeleteResult>("/chat/sessions/" + sessionId, { method: "DELETE" }),
   suggestions: () => request<T.ChatSuggestionList>("/chat/suggestions"),
+  diagnosis: () => request<T.DiagnosisReport>("/chat/diagnosis"),
 };
 
 /* ==================== Model Router ==================== */

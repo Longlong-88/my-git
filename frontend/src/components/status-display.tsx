@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { GlassCard } from "@/components/ui/glass-card";
-import { GlassButton } from "@/components/ui/glass-button";
+import { AppleCard } from "@/components/ui/apple-card";
+import { AppleButton } from "@/components/ui/apple-button";
 import { cn } from "@/lib/utils";
 import { Inbox, AlertTriangle, Info, Loader2 } from "lucide-react";
 
@@ -70,7 +70,7 @@ export function StatusDisplay({
   };
 
   return (
-    <GlassCard
+    <AppleCard
       className={cn(
         "flex flex-col items-center justify-center py-16 text-center",
         cfg.borderClass,
@@ -85,10 +85,10 @@ export function StatusDisplay({
         {description || (descLookup[variant] ? t(descLookup[variant]) : "")}
       </p>
       {(actionLabel || (variant === "error" && onAction)) && onAction && (
-        <GlassButton onClick={onAction} glassVariant="filled">
+        <AppleButton onClick={onAction} variant="filled">
           {actionLabel || t("common.retry")}
-        </GlassButton>
+        </AppleButton>
       )}
-    </GlassCard>
+    </AppleCard>
   );
 }

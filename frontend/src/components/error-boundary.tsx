@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { captureException } from "@sentry/react";
-import { GlassCard } from "@/components/ui/glass-card";
-import { GlassButton } from "@/components/ui/glass-button";
+import { AppleCard } from "@/components/ui/apple-card";
+import { AppleButton } from "@/components/ui/apple-button";
 import { AlertTriangle, Copy, RefreshCw } from "lucide-react";
 import { logger } from "@/lib/structured-logger";
 import i18n from "@/i18n";
@@ -69,7 +69,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="flex items-center justify-center min-h-[60vh] p-8">
-          <GlassCard className="max-w-md w-full p-6 text-center space-y-4">
+          <AppleCard className="max-w-md w-full p-6 text-center space-y-4">
             <div className="size-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
               <AlertTriangle className="size-6 text-destructive" />
             </div>
@@ -85,24 +85,24 @@ export class ErrorBoundary extends Component<Props, State> {
               )}
             </div>
             <div className="flex items-center justify-center gap-2">
-              <GlassButton
-                glassVariant="outlined"
+              <AppleButton
+                variant="outlined"
                 size="sm"
                 onClick={this.handleReset}
               >
                 <RefreshCw className="size-4 mr-1" />
                 {i18n.t("common.retry")}
-              </GlassButton>
-              <GlassButton
-                glassVariant="ghost"
+              </AppleButton>
+              <AppleButton
+                variant="ghost"
                 size="sm"
                 onClick={this.handleCopyDetails}
               >
                 <Copy className="size-4 mr-1" />
                 {this.state.copied ? i18n.t("errorBoundary.copied") : i18n.t("errorBoundary.copyDetails")}
-              </GlassButton>
+              </AppleButton>
             </div>
-          </GlassCard>
+          </AppleCard>
         </div>
       );
     }

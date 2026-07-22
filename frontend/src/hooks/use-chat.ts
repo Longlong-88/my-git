@@ -17,21 +17,6 @@ export function useChatSession(sessionId: number) {
     enabled: !!sessionId,
   });
 }
-
-export function useAskChat() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { question: string; session_id?: number }) =>
-      chatApi.ask(body),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["chatSessions"] });
-      queryClient.invalidateQueries({
-        queryKey: ["chatSession", data.session_id],
-      });
-    },
-  });
-}
-
 export function useDeleteChatSession() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -46,6 +31,14 @@ export function useChatSuggestions() {
   return useQuery({
     queryKey: ["chatSuggestions"],
     queryFn: () => chatApi.suggestions(),
+  });
+}
+
+export function useDiagnosis() {
+  return useQuery({
+    queryKey: ["chatDiagnosis"],
+    queryFn: () => chatApi.diagnosis(),
+    staleTime: 5 * 60 * 1000, // 5 分钟内不重复请求
   });
 }
 

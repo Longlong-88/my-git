@@ -1,6 +1,12 @@
 /** HTTP 客户端 — 请求封装、Token 管理、自动刷新、错误处理 */
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+/** 默认 API_BASE — 生产环境使用相对路径（经 Nginx 代理），开发环境直连 localhost */
+const getDefaultApiBase = () => {
+  if (import.meta.env.PROD) return "/api/v1";
+  return "http://localhost:8000/api/v1";
+};
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || getDefaultApiBase();
 
 /** 默认请求超时时间（毫秒） */
 const DEFAULT_TIMEOUT = 30_000;
@@ -25,24 +31,22 @@ export class ApiError extends Error {
   get isValidationError() { return this.statusCode === 422; }
 }
 
-/* ==================== Token 管理 ==================== */
+/* ==================== Token 管理 (HttpOnly Cookie) ==================== */
 
+/** Token 现在通过 HttpOnly Cookie 自动携带，不再存储在 localStorage。
+ *  以下函数保留接口兼容，内部不再操作 localStorage。
+ */
 function getToken(): string | null {
-  return localStorage.getItem("access_token");
+  // HttpOnly Cookie 由浏览器自动发送，JS 不可读取
+  return null;
 }
 
-function getRefreshToken(): string | null {
-  return localStorage.getItem("refresh_token");
-}
-
-function setTokens(access: string, refresh: string) {
-  localStorage.setItem("access_token", access);
-  localStorage.setItem("refresh_token", refresh);
+function setTokens(_access: string, _refresh: string) {
+  // Token 由服务端 Set-Cookie 响应头设置，无需客户端存储
 }
 
 function clearTokens() {
-  localStorage.removeItem("access_token");
-  localStorage.removeItem("refresh_token");
+  // Token 存储在 HttpOnly Cookie 中，通过 /auth/logout 清除
 }
 
 /* ==================== Token 刷新队列（避免并发刷新） ==================== */
@@ -54,23 +58,19 @@ let refreshQueue: Array<{
 }> = [];
 
 async function refreshAccessToken(): Promise<string> {
-  const refresh = getRefreshToken();
-  if (!refresh) throw new ApiError(401, 401, "无刷新令牌");
-
   const response = await fetch(`${API_BASE}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",  // 发送/接收 HttpOnly Cookie
-    body: JSON.stringify({ refresh_token: refresh }),
+    // Refresh token 通过 Cookie 自动携带，无需手动传递
   });
 
   if (!response.ok) {
-    clearTokens();
     throw new ApiError(401, 401, "令牌刷新失败");
   }
 
   const data = await response.json();
-  setTokens(data.access_token, data.refresh_token);
+  // 新 Token 由服务端 Set-Cookie 自动设置，无需客户端存储
   return data.access_token;
 }
 
@@ -100,7 +100,7 @@ export async function request<T>(
   }
 
   const headers: Record<string, string> = {};
-  if (!(body instanceof FormData)) {
+  if (body !== undefined && !(body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -138,8 +138,9 @@ export async function request<T>(
   let response = await makeRequest(controller.signal);
   clearTimeout(timeoutId);
 
-  // Token 过期自动刷新
-  if (response.status === 401) {
+  // Token 过期自动刷新（仅对已认证请求生效；登录/注册等未认证请求的 401 直接向上抛）
+  const hadAuth = !!token;
+  if (response.status === 401 && hadAuth) {
     if (!isRefreshing) {
       isRefreshing = true;
       try {

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useTransform, animate as fmAnimate } from "framer-motion";
-import { GlassCard } from "@/components/ui/glass-card";
+import { AppleCard } from "@/components/ui/apple-card";
 import { cn } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
@@ -90,11 +90,11 @@ export function StatsCard({
     : "";
 
   return (
-    <GlassCard className={cn("flex flex-col gap-2", className)} hover="lift" data-testid={testId}>
+    <AppleCard className={cn("flex flex-col gap-2", className)} variant="interactive" data-testid={testId}>
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">{title}</span>
         {icon && (
-          <div className="size-8 flex items-center justify-center rounded-lg bg-[var(--glass-bg)]">
+          <div className="size-8 flex items-center justify-center rounded-lg" style={{ background: "var(--bg-surface-2)" }}>
             {icon}
           </div>
         )}
@@ -117,6 +117,6 @@ export function StatsCard({
           )}
         </div>
       )}
-    </GlassCard>
+    </AppleCard>
   );
 }

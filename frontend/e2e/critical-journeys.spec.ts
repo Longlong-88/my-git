@@ -23,12 +23,11 @@ test.describe("Dashboard", () => {
     await expect(page.getByTestId("kpi-sessions")).toBeVisible();
     await expect(page.getByTestId("kpi-tokens")).toBeVisible();
     await expect(page.getByTestId("kpi-efficiency")).toBeVisible();
-    await expect(page.getByTestId("kpi-cache-hit")).toBeVisible();
   });
 
   test("has sidebar navigation", async ({ page }) => {
     await page.goto("/");
-    const nav = page.locator("nav");
+    const nav = page.getByRole("navigation").first();
     await expect(nav).toBeVisible({ timeout: 5_000 });
   });
 

@@ -63,13 +63,13 @@ export function VirtualTable<T>({
   return (
     <div
       ref={scrollRef}
-      className={cn("overflow-auto rounded-lg border border-[var(--glass-border)]", className)}
+      className={cn("overflow-auto rounded-lg border border-[rgba(0,0,0,0.06)]", className)}
       style={{ maxHeight }}
     >
       {/* 表头 -- 粘性 */}
       <div
-        className="sticky top-0 z-10 flex bg-[var(--glass-bg)] backdrop-blur-xl border-b border-[var(--glass-border)]"
-        style={{ minWidth: totalWidth }}
+        className="sticky top-0 z-10 flex border-b border-[rgba(0,0,0,0.06)]"
+        style={{ minWidth: totalWidth, background: "var(--bg-elevated)" }}
       >
         {columns.map((col) => (
           <div
@@ -107,7 +107,7 @@ export function VirtualTable<T>({
               className={cn(
                 "absolute top-0 left-0 flex w-full items-center transition-colors duration-100",
                 onRowClick && "cursor-pointer hover:bg-white/5",
-                !isLast && "border-b border-[var(--glass-border)]/50",
+                !isLast && "border-b border-[rgba(0,0,0,0.06)]/50",
               )}
               style={{
                 height: `${virtualRow.size}px`,

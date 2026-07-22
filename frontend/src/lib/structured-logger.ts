@@ -9,8 +9,6 @@ interface LogEntry {
   page?: string;
 }
 
-const LOG_ENDPOINT = "/api/v1/logs/client";
-
 function shouldLog(level: LogLevel): boolean {
   if (import.meta.env.PROD && level === "debug") return false;
   return true;
@@ -28,23 +26,6 @@ function buildEntry(
     context: context ?? {},
     page: typeof window !== "undefined" ? window.location.pathname : undefined,
   };
-}
-
-function sendToServer(entry: LogEntry): void {
-  if (!import.meta.env.PROD) return;
-
-  const body = JSON.stringify(entry);
-  try {
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(LOG_ENDPOINT, body);
-    } else {
-      fetch(LOG_ENDPOINT, { method: "POST", body, keepalive: true }).catch(
-        () => {},
-      );
-    }
-  } catch {
-    // Never let logging break the app
-  }
 }
 
 function emit(level: LogLevel, message: string, context?: Record<string, unknown>): void {
@@ -65,8 +46,6 @@ function emit(level: LogLevel, message: string, context?: Record<string, unknown
   } else if (level === "error") {
     consoleFn(message, context);
   }
-
-  sendToServer(entry);
 }
 
 export const logger = {

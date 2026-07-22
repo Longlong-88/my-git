@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { settingsApi } from "@/services/api";
-import { GlassCard } from "@/components/ui/glass-card";
-import { GlassButton } from "@/components/ui/glass-button";
+import { AppleCard } from "@/components/ui/apple-card";
+import { AppleButton } from "@/components/ui/apple-button";
 import { StatusDisplay } from "@/components/status-display";
 import ConfigFieldEditor from "./ConfigFieldEditor";
 import { Save, RotateCcw, Loader2, CheckCircle } from "lucide-react";
@@ -95,18 +95,18 @@ export default function SectionEditor({ section, originalData, onDirtyChange }: 
 
   if (!editingData || Object.keys(editingData).length === 0) {
     return (
-      <GlassCard className="p-6 text-center">
+      <AppleCard className="p-6 text-center">
         <p className="text-sm text-muted-foreground">{t("settings.emptySection")}</p>
-      </GlassCard>
+      </AppleCard>
     );
   }
 
   const fields = flattenFields(editingData);
 
   return (
-    <GlassCard className="flex flex-col h-full">
+    <AppleCard className="flex flex-col h-full">
       {/* 头部 */}
-      <div className="flex items-center justify-between p-4 border-b border-[var(--glass-border)]">
+      <div className="flex items-center justify-between p-4 border-b border-[rgba(0,0,0,0.06)]">
         <div>
           <h3 className="text-base font-semibold">{section.label}</h3>
           {section.description && (
@@ -126,11 +126,11 @@ export default function SectionEditor({ section, originalData, onDirtyChange }: 
           )}
           {isDirty && (
             <>
-              <GlassButton glassVariant="outlined" size="sm" onClick={handleReset}>
+              <AppleButton variant="outlined" size="sm" onClick={handleReset}>
                 <RotateCcw className="size-3.5 mr-1" />{t("settings.reset")}
-              </GlassButton>
-              <GlassButton
-                glassVariant="filled"
+              </AppleButton>
+              <AppleButton
+                variant="filled"
                 size="sm"
                 onClick={handleSave}
                 disabled={saveMutation.isPending}
@@ -141,7 +141,7 @@ export default function SectionEditor({ section, originalData, onDirtyChange }: 
                   <Save className="size-3.5 mr-1" />
                 )}
                 {t("settings.saveChanges")}
-              </GlassButton>
+              </AppleButton>
             </>
           )}
         </div>
@@ -165,6 +165,6 @@ export default function SectionEditor({ section, originalData, onDirtyChange }: 
           />
         ))}
       </div>
-    </GlassCard>
+    </AppleCard>
   );
 }

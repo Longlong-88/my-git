@@ -1,24 +1,14 @@
-import { useState } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
 import { useSessions, useProjectNames, useModelNames } from "@/hooks/use-sessions";
-import { PageHeader } from "@/components/page-header";
 import { PageMeta } from "@/components/page-meta";
-import { GlassCard } from "@/components/ui/glass-card";
-import { GlassButton } from "@/components/ui/glass-button";
-import { GlassInput } from "@/components/ui/glass-input";
-import { GlassBadge } from "@/components/ui/glass-badge";
-import { GlassSkeleton } from "@/components/ui/glass-skeleton";
+import { AppleCard } from "@/components/ui/apple-card";
+import { AppleSkeleton } from "@/components/ui/apple-skeleton";
 import { StatusDisplay } from "@/components/status-display";
-import { VirtualTable } from "@/components/ui/virtual-table";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { AppleInput } from "@/components/ui/apple-input";
 import {
   Select,
   SelectContent,
@@ -26,26 +16,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatCurrency, formatDate } from "@/lib/format";
-import { RotateCcw, ChevronLeft, ChevronRight } from "lucide-react";
+import { StatusBadge, type StatusType } from "@/components/ui/status-badge";
+import { Pagination } from "@/components/ui/pagination";
+import { formatCurrency, formatDate, formatDuration } from "@/lib/format";
+import { RotateCcw } from "lucide-react";
 import type { SessionItem } from "@/types/api";
 
 const PAGE_SIZES = [20, 50, 100];
-const VIRTUAL_THRESHOLD = 30;
-
-const statusVariant: Record<string, "success" | "warning" | "danger" | "info" | "neutral"> = {
-  completed: "success",
-  active: "info",
-  error: "danger",
-  pending: "warning",
-};
+const ALL_VALUE = "__all__";
 
 export default function SessionsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [project, setProject] = useState("");
-  const [model, setModel] = useState("");
+  const [project, setProject] = useState(ALL_VALUE);
+  const [model, setModel] = useState(ALL_VALUE);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(0);
@@ -53,100 +38,236 @@ export default function SessionsPage() {
 
   const { data: projectNames } = useProjectNames();
   const { data: modelNames } = useModelNames();
-  const sessions = useSessions(project, model, startDate, endDate, page, pageSize);
 
-  const totalPages = Math.max(1, Math.ceil((sessions.data?.total ?? 0) / pageSize));
-  const useVirtual = (sessions.data?.items?.length ?? 0) > VIRTUAL_THRESHOLD;
+  const projectParam = project === ALL_VALUE ? "" : project;
+  const modelParam = model === ALL_VALUE ? "" : model;
+  const sessions = useSessions(projectParam, modelParam, startDate, endDate, page, pageSize);
 
-  const handleReset = () => {
-    setProject("");
-    setModel("");
+  const hasActiveFilters = project !== ALL_VALUE || model !== ALL_VALUE || startDate || endDate;
+
+  const handleReset = useCallback(() => {
+    setProject(ALL_VALUE);
+    setModel(ALL_VALUE);
     setStartDate("");
     setEndDate("");
     setPage(0);
-  };
+  }, []);
+
+  const handleProjectChange = useCallback((v: string | null) => { setProject(v ?? ALL_VALUE); setPage(0); }, []);
+  const handleModelChange = useCallback((v: string | null) => { setModel(v ?? ALL_VALUE); setPage(0); }, []);
+  const handleStartDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => { setStartDate(e.target.value); setPage(0); }, []);
+  const handleEndDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => { setEndDate(e.target.value); setPage(0); }, []);
+  const handlePageSizeChange = useCallback((v: string | null) => { setPageSize(Number(v)); setPage(0); }, []);
+  const handlePageChange = useCallback((p: number) => setPage(p - 1), []);
+
+  const handleRowClick = useCallback((s: SessionItem) => navigate(`/sessions/${s.session_id}`), [navigate]);
+
+  // ── 表格列定义 ──
+  const columns: DataTableColumn<SessionItem>[] = useMemo(() => [
+    {
+      key: "session_id",
+      header: t("sessions.table.sessionId"),
+      width: 140,
+      className: "code",
+      render: (s) => (
+        <span
+          title={s.session_id}
+          className="font-mono text-[11px]"
+          style={{ color: "var(--text-tertiary)" }}
+        >
+          {s.session_id.slice(0, 12)}...
+        </span>
+      ),
+    },
+    {
+      key: "project",
+      header: t("sessions.table.project"),
+      width: 130,
+      render: (s) => s.project || "-",
+    },
+    {
+      key: "model",
+      header: t("sessions.table.model"),
+      width: 150,
+      render: (s) => s.model || "-",
+    },
+    {
+      key: "started_at",
+      header: t("sessions.table.startTime"),
+      width: 140,
+      render: (s) => (s.started_at ? formatDate(s.started_at) : "-"),
+    },
+    {
+      key: "duration_min",
+      header: t("sessions.table.durationMin"),
+      width: 80,
+      className: "number",
+      render: (s) => (s.duration_min != null ? formatDuration(s.duration_min) : "-"),
+    },
+    {
+      key: "input_tokens",
+      header: t("sessions.table.inputTokens"),
+      width: 100,
+      className: "number",
+      sortable: true,
+      render: (s) => (s.input_tokens != null ? s.input_tokens.toLocaleString() : "-"),
+    },
+    {
+      key: "output_tokens",
+      header: t("sessions.table.outputTokens"),
+      width: 100,
+      className: "number",
+      sortable: true,
+      render: (s) => (s.output_tokens != null ? s.output_tokens.toLocaleString() : "-"),
+    },
+    {
+      key: "total_cost",
+      header: t("sessions.table.cost"),
+      width: 110,
+      className: "amount",
+      sortable: true,
+      render: (s) => (
+        <span className="font-medium tabular-nums">{formatCurrency(s.total_cost)}</span>
+      ),
+    },
+    {
+      key: "status",
+      header: t("sessions.table.status"),
+      width: 90,
+      render: (s) => (
+        <StatusBadge status={(s.status || "pending") as StatusType} />
+      ),
+    },
+  ], [t]);
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+    >
       <PageMeta titleKey="pageTitle.sessions" />
-      <PageHeader title={t("nav.sessions")} />
 
-      {/* 筛选栏 */}
-      <GlassCard className="flex flex-wrap items-end gap-3 p-4">
-        <div className="flex flex-col gap-1 min-w-0">
-          <label className="text-xs text-muted-foreground">{t("sessions.filter.project")}</label>
-          <Select value={project} onValueChange={(v) => { setProject(v ?? ""); setPage(0); }}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder={t("sessions.filter.all")} />
+      {/* 页面标题 */}
+      <div>
+        <h1 className="text-display" style={{ color: "var(--text-primary)" }}>
+          {t("nav.sessions")}
+        </h1>
+        {sessions.data && (
+          <p className="text-body mt-1" style={{ color: "var(--text-tertiary)" }}>
+            {t("common.totalItems", { count: sessions.data.total })}
+          </p>
+        )}
+      </div>
+
+      {/* 筛选栏 — Apple 风格 */}
+      <AppleCard className="p-4 flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1">
+          <label className="text-caption font-medium" style={{ color: "var(--text-secondary)" }}>
+            {t("sessions.filter.project")}
+          </label>
+          <Select value={project} onValueChange={handleProjectChange}>
+            <SelectTrigger className="min-w-[120px] max-w-[200px]">
+              <span className="truncate">
+                {project === ALL_VALUE ? t("sessions.filter.all") : project}
+              </span>
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">{t("sessions.filter.all")}</SelectItem>
+            <SelectContent
+              align="start"
+              sideOffset={({ side: s }) => (s === "top" ? 28 : 6)}
+              collisionPadding={{ top: 28, bottom: 8, left: 8, right: 8 }}
+            >
+              <SelectItem value={ALL_VALUE}>{t("sessions.filter.all")}</SelectItem>
               {projectNames?.map((p) => (
                 <SelectItem key={p} value={p}>{p}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-1 min-w-0">
-          <label className="text-xs text-muted-foreground">{t("sessions.filter.model")}</label>
-          <Select value={model} onValueChange={(v) => { setModel(v ?? ""); setPage(0); }}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder={t("sessions.filter.all")} />
+
+        <div className="flex flex-col gap-1">
+          <label className="text-caption font-medium" style={{ color: "var(--text-secondary)" }}>
+            {t("sessions.filter.model")}
+          </label>
+          <Select value={model} onValueChange={handleModelChange}>
+            <SelectTrigger className="min-w-[120px] max-w-[200px]">
+              <span className="truncate">
+                {model === ALL_VALUE ? t("sessions.filter.all") : model}
+              </span>
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">{t("sessions.filter.all")}</SelectItem>
+            <SelectContent
+              align="start"
+              sideOffset={({ side: s }) => (s === "top" ? 28 : 6)}
+              collisionPadding={{ top: 28, bottom: 8, left: 8, right: 8 }}
+            >
+              <SelectItem value={ALL_VALUE}>{t("sessions.filter.all")}</SelectItem>
               {modelNames?.map((m) => (
                 <SelectItem key={m} value={m}>{m}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
+
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">{t("sessions.filter.startDate")}</label>
-          <GlassInput
-            type="date"
+          <label className="text-caption font-medium" style={{ color: "var(--text-secondary)" }}>
+            {t("sessions.filter.startDate")}
+          </label>
+          <AppleInput
+            type={startDate ? "date" : "text"}
             value={startDate}
-            placeholder=" "
-            onChange={(e) => { setStartDate(e.target.value); setPage(0); }}
-            className="w-36 date-input-clean"
+            onChange={handleStartDateChange}
+            onFocus={(e) => { e.currentTarget.type = "date"; }}
+            onBlur={(e) => { if (!e.currentTarget.value) e.currentTarget.type = "text"; }}
+            placeholder={t("sessions.filter.selectDate")}
           />
         </div>
+
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">{t("sessions.filter.endDate")}</label>
-          <GlassInput
-            type="date"
+          <label className="text-caption font-medium" style={{ color: "var(--text-secondary)" }}>
+            {t("sessions.filter.endDate")}
+          </label>
+          <AppleInput
+            type={endDate ? "date" : "text"}
             value={endDate}
-            placeholder=" "
-            onChange={(e) => { setEndDate(e.target.value); setPage(0); }}
-            className="w-36 date-input-clean"
+            onChange={handleEndDateChange}
+            onFocus={(e) => { e.currentTarget.type = "date"; }}
+            onBlur={(e) => { if (!e.currentTarget.value) e.currentTarget.type = "text"; }}
+            placeholder={t("sessions.filter.selectDate")}
           />
         </div>
-        <style>{`
-          .date-input-clean[type="date"]:not(:focus):not(:valid) {
-            color: transparent;
-          }
-          .date-input-clean[type="date"]:not(:focus):not(:valid)::-webkit-datetime-edit {
-            color: transparent;
-          }
-        `}</style>
+
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">{t("sessions.perPage") ?? "Per page"}</label>
-          <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setPage(0); }}>
-            <SelectTrigger className="w-20"><SelectValue /></SelectTrigger>
+          <label className="text-caption font-medium" style={{ color: "var(--text-secondary)" }}>
+            {t("sessions.filter.pageSize")}
+          </label>
+          <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+            <SelectTrigger className="w-[72px]">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-              {PAGE_SIZES.map((s) => <SelectItem key={s} value={String(s)}>{s}</SelectItem>)}
+              {PAGE_SIZES.map((s) => (
+                <SelectItem key={s} value={String(s)}>{s}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
-        <GlassButton glassVariant="outlined" onClick={handleReset} className="h-8">
-          <RotateCcw className="size-3.5 mr-1" />
-          {t("common.reset")}
-        </GlassButton>
-      </GlassCard>
 
-      {/* Table */}
+        {hasActiveFilters && (
+          <button
+            onClick={handleReset}
+            className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12px] font-medium transition-colors"
+            style={{ color: "var(--brand-accent)", background: "var(--brand-50)" }}
+          >
+            <RotateCcw className="size-3" strokeWidth={1.75} />
+            {t("common.reset")}
+          </button>
+        )}
+      </AppleCard>
+
+      {/* 数据表格 */}
       {sessions.isLoading ? (
-        <GlassSkeleton variant="text" lines={8} />
+        <AppleSkeleton variant="text" lines={10} />
       ) : sessions.error ? (
         <StatusDisplay
           variant="error"
@@ -158,93 +279,28 @@ export default function SessionsPage() {
         <StatusDisplay variant="empty" title={t("sessions.noSessions")} />
       ) : (
         <>
-          <GlassCard className="overflow-hidden" data-testid="sessions-table">
-            {useVirtual ? (
-              <VirtualTable<SessionItem>
-                data={sessions.data.items}
-                rowHeight={48}
-                maxHeight={600}
-                onRowClick={(s) => navigate(`/sessions/${s.session_id}`)}
-                columns={[
-                  { key: "session_id", header: t("sessions.table.sessionId"), width: 140, className: "font-mono text-xs", render: (s) => s.session_id.slice(0, 12) + "..." },
-                  { key: "project", header: t("sessions.table.project"), width: 140, render: (s) => s.project ?? "-" },
-                  { key: "model", header: t("sessions.table.model"), width: 160, render: (s) => s.model ?? "-" },
-                  { key: "started_at", header: t("sessions.table.startTime"), width: 150, render: (s) => s.started_at ? formatDate(s.started_at) : "-" },
-                  { key: "duration_min", header: t("sessions.table.durationMin"), width: 90, render: (s) => s.duration_min?.toFixed(1) ?? "-" },
-                  { key: "input_tokens", header: t("sessions.table.inputTokens"), width: 110, render: (s) => s.input_tokens?.toLocaleString() ?? "-" },
-                  { key: "output_tokens", header: t("sessions.table.outputTokens"), width: 110, render: (s) => s.output_tokens?.toLocaleString() ?? "-" },
-                  { key: "total_cost", header: t("sessions.table.cost"), width: 120, render: (s) => formatCurrency(s.total_cost) },
-                  { key: "status", header: t("sessions.table.status"), width: 100, render: (s) => <GlassBadge variant={statusVariant[s.status] ?? "neutral"}>{s.status ?? "-"}</GlassBadge> },
-                ]}
-              />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("sessions.table.sessionId")}</TableHead>
-                    <TableHead>{t("sessions.table.project")}</TableHead>
-                    <TableHead>{t("sessions.table.model")}</TableHead>
-                    <TableHead>{t("sessions.table.startTime")}</TableHead>
-                    <TableHead>{t("sessions.table.durationMin")}</TableHead>
-                    <TableHead>{t("sessions.table.inputTokens")}</TableHead>
-                    <TableHead>{t("sessions.table.outputTokens")}</TableHead>
-                    <TableHead>{t("sessions.table.cost")}</TableHead>
-                    <TableHead>{t("sessions.table.status")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sessions.data.items.map((s: SessionItem) => (
-                    <TableRow
-                      key={s.session_id}
-                      className="cursor-pointer"
-                      onClick={() => navigate(`/sessions/${s.session_id}`)}
-                    >
-                      <TableCell className="font-mono text-xs max-w-28 truncate">
-                        {s.session_id.slice(0, 12)}...
-                      </TableCell>
-                      <TableCell>{s.project || "-"}</TableCell>
-                      <TableCell>{s.model || "-"}</TableCell>
-                      <TableCell>{s.started_at ? formatDate(s.started_at) : "-"}</TableCell>
-                      <TableCell>{s.duration_min?.toFixed(1) ?? "-"}</TableCell>
-                      <TableCell>{s.input_tokens?.toLocaleString() ?? "-"}</TableCell>
-                      <TableCell>{s.output_tokens?.toLocaleString() ?? "-"}</TableCell>
-                      <TableCell>{formatCurrency(s.total_cost)}</TableCell>
-                      <TableCell>
-                        <GlassBadge variant={statusVariant[s.status] ?? "neutral"}>
-                          {s.status ?? "-"}
-                        </GlassBadge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </GlassCard>
+          <DataTable<SessionItem>
+            data={sessions.data.items}
+            columns={columns}
+            keyExtractor={(s) => s.session_id}
+            onRowClick={handleRowClick}
+            searchable
+            searchPlaceholder={t("sessions.filter.search")}
+            searchFields={["session_id", "project", "model"]}
+            disableRowAnimation
+            showFooterCount={false}
+            testId="sessions-table"
+          />
 
-          {/* Pagination */}
-          <div className="flex items-center justify-center gap-3">
-            <GlassButton
-              glassVariant="outlined"
-              size="sm"
-              disabled={page === 0}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              <ChevronLeft className="size-4" />
-            </GlassButton>
-            <span className="text-sm text-muted-foreground">
-              {t("sessions.pagination", { page: page + 1, total: totalPages, totalItems: sessions.data?.total ?? 0 })}
-            </span>
-            <GlassButton
-              glassVariant="outlined"
-              size="sm"
-              disabled={page >= totalPages - 1}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              <ChevronRight className="size-4" />
-            </GlassButton>
-          </div>
+          {/* 分页 */}
+          <Pagination
+            page={page + 1}
+            pageSize={pageSize}
+            total={sessions.data?.total ?? 0}
+            onChange={handlePageChange}
+          />
         </>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -1,12 +1,25 @@
+import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/store/auth-store";
+import { PageLoading } from "@/components/page-loading";
 
 export function AuthGuard() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isInitialized = useAuthStore((s) => s.isInitialized);
+  const initialize = useAuthStore((s) => s.initialize);
   const location = useLocation();
 
+  useEffect(() => {
+    if (!isInitialized) {
+      initialize();
+    }
+  }, [isInitialized, initialize]);
+
+  if (!isInitialized) {
+    return <PageLoading />;
+  }
+
   if (!isAuthenticated) {
-    // 将当前目标 URL 通过 state.from 传递给登录页，登录成功后可以跳转回来
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 

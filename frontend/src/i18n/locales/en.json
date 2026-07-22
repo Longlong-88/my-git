@@ -1,4 +1,7 @@
 {
+  "app": {
+    "title": "AI Cost Control"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "sessions": "Sessions",
@@ -14,7 +17,15 @@
     "rootCause": "Root Cause",
     "agent": "AI Agent",
     "routing": "Model Router",
-    "chat": "Smart Chat"
+    "chat": "Smart Chat",
+    "group": {
+      "overview": "Overview",
+      "management": "Management",
+      "analysis": "Analysis",
+      "operations": "Operations",
+      "intelligence": "Intelligence",
+      "system": "System"
+    }
   },
   "common": {
     "save": "Save",
@@ -63,7 +74,11 @@
     "savings": "Savings",
     "count": "{{count}} total",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "today": "Today",
+    "clear": "Clear",
+    "new": "New",
+    "totalItems": "{{count}} items"
   },
   "status": {
     "emptyTitle": "No Data",
@@ -99,7 +114,9 @@
     "modelDistribution": "Model Distribution",
     "budgetOverview": "Budget Overview",
     "modelsUnit": "models",
-    "costUnit": "Cost"
+    "costUnit": "Cost",
+    "sessionsUnit": "calls",
+    "dateLabel": "{{date}}"
   },
   "auth": {
     "login": "Login",
@@ -121,7 +138,13 @@
     "loginFailed": "Login failed",
     "passwordsMismatch": "Passwords do not match",
     "passwordTooShort": "Password must be at least 8 characters",
-    "registerFailed": "Registration failed"
+    "registerFailed": "Registration failed",
+    "forgotPassword": "Forgot Password?",
+    "notify": {
+      "loginSuccess": "Login successful",
+      "registerSuccess": "Registration successful",
+      "loggedOut": "Logged out"
+    }
   },
   "chat": {
     "title": "Smart Chat",
@@ -169,6 +192,62 @@
     "noRecommendations": "No recommendations",
     "noAnomalies": "No anomalies detected",
     "noLogs": "No logs",
+    "trendDirection_increasing": "Increasing",
+    "trendDirection_decreasing": "Decreasing",
+    "trendDirection_stable": "Stable",
+    "recommendationTitles": {
+      "R1_OverlongPrompts": "Split Long Prompts",
+      "R2_ProModelForSimpleTasks": "Use Cheaper Models for Simple Tasks",
+      "R3_CacheMissPattern": "Improve Cache Hit Rate",
+      "R4_ToolOveruse": "Reduce Tool Overuse",
+      "R5_ReadOnlySessionWaste": "Use Local Model for Read-Only Sessions",
+      "R6_RepetitionDetection": "Scripted Repetitive Actions",
+      "R7_LargeContextRetention": "Compact Context Windows",
+      "R8_OffPeakUsage": "Schedule During Business Hours",
+      "anomaly_cost_spike": "Unusual Cost Spike",
+      "anomaly_token_spike": "Unusual Token Volume",
+      "trend_increasing": "Costs Trending Upward",
+      "savings_potential": "Significant Optimization Potential"
+    },
+    "recommendationPatterns": {
+      "pro_model_simple_task": "Pro model used for {tool_calls_count} tool calls — likely simple task (threshold: ≤{threshold} calls)",
+      "cache_miss_low": "Cache hit ratio only {ratio_pct} (threshold: {threshold_pct})",
+      "read_only_session_waste": "Read-only session using {model} — could use local model",
+      "repetition_detected": "'{tool_name}' called {count} times — repeated pattern",
+      "off_peak_session": "Session started at {time_str} outside business hours (9:00-18:00)",
+      "overlong_prompts": "Input token count ({tokens}) exceeds {threshold} threshold",
+      "large_context": "Context size ({tokens}) exceeds {threshold} tokens — please run /compact",
+      "tool_overuse": "Tool call count ({count}) exceeds {threshold} threshold",
+      "threshold_exceeded": "Exceeds threshold ({threshold})",
+      "anomaly_cost_spike_desc": "Session {session_id}... cost {value} RMB ({score}σ, mean {mean} RMB)",
+      "anomaly_token_spike_desc": "Session {session_id}... used {value} tokens ({score}σ, mean {mean})",
+      "trend_increasing_desc": "Daily cost increasing by {daily_slope} RMB/day. Projected {monthly_increase} RMB/month increase.",
+      "savings_potential_desc": "{savings_rate_pct} of spending could be saved (total {total_potential} RMB), only {total_applied} RMB applied so far."
+    },
+    "recommendationCategories": {
+      "prompt_optimization": "Prompt Optimization",
+      "model_selection": "Model Selection",
+      "cache_optimization": "Cache Optimization",
+      "tool_optimization": "Tool Optimization",
+      "usage_pattern": "Usage Pattern",
+      "cost_spike": "Cost Spike",
+      "other": "Other"
+    },
+    "recommendationPriority": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "anomalyType": {
+      "cost": "Cost",
+      "token": "Token",
+      "tool": "Tool"
+    },
+    "anomalySeverity": {
+      "major": "Major",
+      "moderate": "Moderate",
+      "minor": "Minor"
+    },
     "routingAnalysis": "Routing Analysis",
     "routingStats": "Model Routing Stats",
     "routingLog": "Routing Log",
@@ -271,7 +350,8 @@
     "tabs": {
       "templates": "Templates",
       "log": "Detection Log",
-      "autoApply": "Auto Apply"
+      "autoApply": "Auto Apply",
+      "history": "Action History"
     },
     "typeLabels": {
       "prompt_length": "Prompt Length",
@@ -302,7 +382,8 @@
       "finding": "Finding",
       "severity": "Severity",
       "savings": "Savings",
-      "applied": "Applied"
+      "applied": "Applied",
+      "actions": "Actions"
     },
     "autoApplyCards": {
       "total": "Total",
@@ -311,6 +392,8 @@
       "pendingSavings": "Pending Savings"
     },
     "noCandidates": "No pending candidates",
+    "noSavingsYet": "No savings yet",
+    "runAnalysisHint": "Run an analysis cycle to generate savings data",
     "savingsByType": "Savings by Type",
     "form": {
       "ruleName": "Rule Name *",
@@ -324,7 +407,88 @@
       "namePlaceholder": "e.g. Detect empty prompts"
     },
     "deleteConfirm": "Delete rule \"{{name}}\"?",
+    "ruleNames": {
+      "R1_OverlongPrompts": "Overlong Prompts",
+      "R2_ProModelForSimpleTasks": "Pro Model for Simple Tasks",
+      "R3_CacheMissPattern": "Cache Miss Pattern",
+      "R4_ToolOveruse": "Tool Overuse",
+      "R5_ReadOnlySessionWaste": "Read-Only Session Waste",
+      "R6_RepetitionDetection": "Repetition Detection",
+      "R7_LargeContextRetention": "Large Context Retention",
+      "R8_OffPeakUsage": "Off-Peak Usage"
+    },
+    "templateNames": {
+      "Expensive Session Detector": "Expensive Session Detector",
+      "Idle Session Detector": "Idle Session Detector",
+      "Low Efficiency Session": "Low Efficiency Session",
+      "High Output Token Session": "High Output Token Session"
+    },
+    "templateDescriptions": {
+      "Expensive Session Detector": "Detect sessions with total cost above a threshold.",
+      "Idle Session Detector": "Detect sessions running longer than expected.",
+      "Low Efficiency Session": "Detect sessions with low tokens-per-RMB efficiency.",
+      "High Output Token Session": "Detect sessions with unusually high output token usage."
+    },
     "violationsDetected": "{{count}} violations detected",
+    "execute": "Execute",
+    "preview": "Preview",
+    "batchExecute": "Batch Execute",
+    "batchPreview": "Batch Preview",
+    "executePreview": "Execution Preview",
+    "confirmExecute": "Confirm Execute",
+    "selectAllUnapplied": "Select All Unapplied",
+    "deselectAll": "Deselect All",
+    "selectedCount": "{{count}} selected",
+    "previewActionType": "Action Type",
+    "previewSavings": "Estimated Savings",
+    "noHistory": "No action history. Execute optimizations to see results here.",
+    "loadHistory": "Load History",
+    "refresh": "Refresh",
+    "historyCount": "{{count}} records",
+    "actionTypes": {
+      "model_downgrade": "Model Downgrade",
+      "prompt_compression": "Prompt Compression",
+      "cache_policy": "Cache Policy",
+      "tool_review": "Tool Review",
+      "off_peak_policy": "Off-Peak Policy",
+      "budget_alert": "Budget Alert",
+      "manual_review": "Manual Review"
+    },
+    "statuses": {
+      "pending": "Pending",
+      "applied": "Applied",
+      "reverted": "Reverted",
+      "failed": "Failed",
+      "dry_run": "Preview"
+    },
+    "historyTable": {
+      "time": "Time",
+      "rule": "Rule",
+      "actionType": "Action Type",
+      "status": "Status",
+      "savings": "Saved"
+    },
+    "notify": {
+      "ruleEnabled": "Rule enabled",
+      "ruleDisabled": "Rule disabled",
+      "toggleFailed": "Failed to toggle rule",
+      "ruleDeleted": "Rule deleted",
+      "deleteFailed": "Failed to delete rule",
+      "markedApplied": "Marked as applied",
+      "markAppliedFailed": "Failed to mark as applied",
+      "ruleUpdated": "Rule updated",
+      "ruleCreated": "Rule created",
+      "ruleTested": "Rule test completed",
+      "autoApplySuccess": "Auto-apply completed",
+      "autoApplyFailed": "Auto-apply failed",
+      "testError": "Error: {{error}}",
+      "executeSuccess": "Optimization \"{{action}}\" executed",
+      "executeFailed": "Execution failed",
+      "previewFailed": "Preview failed",
+      "batchSuccess": "Batch complete: {{executed}}/{{total}} succeeded",
+      "batchFailed": "Batch execution failed",
+      "historyFailed": "Failed to load action history"
+    },
     "ruleTableHeader": {
       "candidatesRule": "Rule",
       "candidatesSession": "Session",
@@ -362,7 +526,15 @@
     "noProject": "All Projects",
     "daysElapsed": "{{count}} days elapsed",
     "daysRemaining": "{{count}} days remaining",
-    "deleteConfirm": "Delete budget \"{{name}}\"?"
+    "deleteConfirm": "Delete budget \"{{name}}\"?",
+    "notify": {
+      "created": "Budget created",
+      "updated": "Budget updated",
+      "deleted": "Budget deleted",
+      "enabled": "Budget enabled",
+      "disabled": "Budget disabled",
+      "toggleFailed": "Toggle failed"
+    }
   },
   "alerts": {
     "title": "Alert Center",
@@ -404,6 +576,7 @@
     "totalSavings": "Total Savings",
     "lastError": "Last Error",
     "analyze": "Analyze",
+    "llmProvider": "LLM Provider",
     "execute": "Execute",
     "tabs": {
       "plans": "Optimization Plans",
@@ -463,6 +636,16 @@
     "leaveConfirm": "Are you sure you want to leave this organization?",
     "deleteOrgConfirm": "Are you sure you want to delete \"{{name}}\"? This action is irreversible and will delete all members, projects, and invitations.",
     "removeMemberConfirm": "Remove {{name}}?",
+    "notify": {
+      "created": "Organization created",
+      "invitationSent": "Invitation sent",
+      "memberAdded": "Member added",
+      "memberRemoved": "Member removed",
+      "leftOrg": "Left organization",
+      "deleted": "Organization deleted",
+      "updated": "Organization updated",
+      "invitationRevoked": "Invitation revoked"
+    },
     "form": {
       "name": "Name *",
       "slug": "Slug",
@@ -504,7 +687,12 @@
       "name": "e.g. my-project",
       "path": "e.g. /home/user/projects/my-project"
     },
-    "deleteTitle": "Delete Project"
+    "deleteTitle": "Delete Project",
+    "notify": {
+      "created": "Project created",
+      "updated": "Project updated",
+      "deleted": "Project deleted"
+    }
   },
   "sessions": {
     "title": "Sessions",
@@ -513,7 +701,9 @@
       "model": "Model",
       "startDate": "Start Date",
       "endDate": "End Date",
-      "all": "All"
+      "all": "All",
+      "pageSize": "Page Size",
+	    "search": "Search sessions..."
     },
     "table": {
       "sessionId": "Session ID",
@@ -651,6 +841,11 @@
       "commentPlaceholder": "Describe what changed in this version",
       "creator": "Creator",
       "creatorPlaceholder": "Creator name"
+    },
+    "notify": {
+      "reloaded": "Configuration reloaded",
+      "versionSaved": "Version saved",
+      "rollbackSuccess": "Rollback successful"
     }
   },
   "rootCause": {
@@ -699,6 +894,9 @@
       "llmUsed": "LLM Used",
       "status": "Status",
       "createdAt": "Created At"
+    },
+    "notify": {
+      "analysisComplete": "Root cause analysis complete"
     }
   },
   "modelRouter": {
@@ -767,7 +965,11 @@
     "score": "Score",
     "model": "Model",
     "savings": "Savings",
-    "time": "Time"
+    "time": "Time",
+    "infoBannerTitle": "Use Local Model for Read-Only Sessions",
+    "infoBannerDesc": "Read-only sessions currently use deepseek-v4-flash. Switch to a local model to reduce costs.",
+    "statsEmpty": "No statistics yet",
+    "statsEmptyDesc": "Statistics will appear here after routing decisions are made"
   },
   "sidebar": {
     "expand": "Expand sidebar",

@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { StatsCard } from "../stats-card";
 
-vi.mock("@/components/ui/glass-card", () => ({
-  GlassCard: ({ children, className }: Record<string, unknown>) => (
-    <div data-testid="glass-card" className={className as string}>
+vi.mock("@/components/ui/apple-card", () => ({
+  AppleCard: ({ children, className }: Record<string, unknown>) => (
+    <div data-testid="apple-card" className={className as string}>
       {children as React.ReactNode}
     </div>
   ),
@@ -88,8 +88,8 @@ describe("StatsCard", () => {
     const { container } = render(
       <StatsCard title="Color" value={42} accentColor="green" />,
     );
-    const glassCard = container.querySelector('[data-testid="glass-card"]');
-    expect(glassCard).toBeDefined();
+    const appleCard = container.querySelector('[data-testid="apple-card"]');
+    expect(appleCard).toBeDefined();
   });
 
   it("handles string value that is non-numeric", () => {

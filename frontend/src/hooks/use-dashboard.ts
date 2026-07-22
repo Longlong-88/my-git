@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { overviewApi, modelsApi, budgetsApi } from "@/services/api";
+import { overviewApi, modelsApi, analyticsApi } from "@/services/api";
 import { getDateRange } from "@/lib/date-constants";
 import { DATE_RANGES } from "@/lib/date-constants";
+
+export { useBudgetsList as useBudgets } from "./use-budgets";
 
 export function useOverview() {
   return useQuery({
@@ -25,9 +27,10 @@ export function useModelDistribution() {
   });
 }
 
-export function useBudgets() {
+export function useAnomalyDashboardSummary() {
   return useQuery({
-    queryKey: ["budgets"],
-    queryFn: () => budgetsApi.list(),
+    queryKey: ["anomalyDashboardSummary"],
+    queryFn: () => analyticsApi.anomalyDashboardSummary(30),
+    refetchInterval: 5 * 60 * 1000,
   });
 }

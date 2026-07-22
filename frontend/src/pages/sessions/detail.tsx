@@ -1,13 +1,10 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
 import { sessionsApi } from "@/services/api";
-import { PageHeader } from "@/components/page-header";
 import { PageMeta } from "@/components/page-meta";
-import { GlassCard } from "@/components/ui/glass-card";
-import { GlassButton } from "@/components/ui/glass-button";
-import { GlassBadge } from "@/components/ui/glass-badge";
-import { GlassSkeleton } from "@/components/ui/glass-skeleton";
+import { AppleSkeleton } from "@/components/ui/apple-skeleton";
 import { StatusDisplay } from "@/components/status-display";
 import {
   Table,
@@ -18,14 +15,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, Cpu, Hash, Zap, Database } from "lucide-react";
 import type { ToolEventItem } from "@/types/api";
 
-const statusVariant: Record<string, "success" | "warning" | "danger" | "info" | "neutral"> = {
-  completed: "success",
-  active: "info",
-  error: "danger",
-  pending: "warning",
+const statusConfig: Record<string, { color: string; bg: string }> = {
+  completed: { color: "var(--color-success)", bg: "var(--success-50)" },
+  active: { color: "var(--brand-accent)", bg: "var(--brand-50)" },
+  error: { color: "var(--color-danger)", bg: "var(--danger-50)" },
+  pending: { color: "var(--color-warning)", bg: "var(--warning-50)" },
 };
 
 export default function SessionDetailPage() {
@@ -40,30 +37,37 @@ export default function SessionDetailPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+    >
       <PageMeta titleKey="pageTitle.sessionDetail" />
-      <PageHeader
-        title={t("sessions.detail.title")}
-        breadcrumbs={[
-          { label: t("nav.sessions"), href: "/sessions" },
-          { label: id?.slice(0, 16) ?? "" },
-        ]}
-        actions={
-          <GlassButton
-            glassVariant="ghost"
-            size="sm"
-            onClick={() => navigate("/sessions")}
-          >
-            <ArrowLeft className="size-4 mr-1" />
-            {t("common.back")}
-          </GlassButton>
-        }
-      />
+
+      {/* 顶部：返回 + 标题 */}
+      <div className="flex items-center gap-4">
+        <button
+          onClick={() => navigate("/sessions")}
+          className="size-9 flex items-center justify-center rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors shrink-0"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <ArrowLeft className="size-5" />
+        </button>
+        <div>
+          <h1 className="text-display" style={{ color: "var(--text-primary)" }}>
+            {t("sessions.detail.title")}
+          </h1>
+          <p className="text-caption font-mono mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+            {id}
+          </p>
+        </div>
+      </div>
 
       {isLoading ? (
         <div className="space-y-4">
-          <GlassSkeleton variant="card" />
-          <GlassSkeleton variant="text" lines={5} />
+          <AppleSkeleton variant="card" />
+          <AppleSkeleton variant="text" lines={5} />
         </div>
       ) : error ? (
         <StatusDisplay
@@ -74,47 +78,73 @@ export default function SessionDetailPage() {
         />
       ) : data ? (
         <>
-          {/* 元数据卡片 */}
-          <GlassCard className="p-5">
-            <h3 className="text-sm font-medium text-muted-foreground mb-4">
+          {/* 元数据卡片 — 液态玻璃 */}
+          <div className="rounded-2xl p-6" style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
+            <h3 className="text-title2 mb-4" style={{ color: "var(--text-primary)" }}>
               {t("sessions.detail.sessionInfo")}
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-8">
-              <MetaItem label={t("sessions.detail.meta.project")} value={data.project || "-"} />
-              <MetaItem label={t("sessions.detail.meta.model")} value={data.model || "-"} />
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-5">
               <MetaItem
+                icon={Calendar}
+                label={t("sessions.detail.meta.project")}
+                value={data.project || "-"}
+              />
+              <MetaItem
+                icon={Cpu}
+                label={t("sessions.detail.meta.model")}
+                value={data.model || "-"}
+              />
+              <MetaItem
+                icon={Clock}
                 label={t("sessions.detail.meta.startTime")}
                 value={data.started_at ? formatDate(data.started_at) : "-"}
               />
               <MetaItem
+                icon={Clock}
                 label={t("sessions.detail.meta.duration")}
                 value={data.duration_min != null ? `${data.duration_min.toFixed(1)} min` : "-"}
               />
               <MetaItem
+                icon={Hash}
                 label={t("sessions.detail.meta.totalTokens")}
                 value={`${((data.input_tokens ?? 0) + (data.output_tokens ?? 0)).toLocaleString()}`}
               />
-              <MetaItem label={t("sessions.detail.meta.cost")} value={formatCurrency(data.total_cost)} />
-              <MetaItem label={t("sessions.detail.meta.efficiency")} value={`${(data.tokens_per_rmb ?? 0).toFixed(0)} Token/¥`} />
-              <MetaItem label={t("sessions.detail.meta.cacheHit")} value={`${(data.cache_hit_tokens ?? 0).toLocaleString()}`} />
               <MetaItem
+                icon={Hash}
+                label={t("sessions.detail.meta.cost")}
+                value={formatCurrency(data.total_cost)}
+              />
+              <MetaItem
+                icon={Zap}
+                label={t("sessions.detail.meta.efficiency")}
+                value={`${(data.tokens_per_rmb ?? 0).toFixed(0)} Token/¥`}
+              />
+              <MetaItem
+                icon={Database}
+                label={t("sessions.detail.meta.cacheHit")}
+                value={`${(data.cache_hit_tokens ?? 0).toLocaleString()}`}
+              />
+              <MetaItem
+                icon={Zap}
                 label={t("sessions.detail.meta.status")}
                 value={
-                  <GlassBadge variant={statusVariant[data.status] ?? "neutral"}>
-                    {data.status ?? "-"}
-                  </GlassBadge>
+                  <StatusBadge status={data.status ?? "unknown"} />
                 }
               />
             </div>
-          </GlassCard>
+          </div>
 
-          {/* Tool Events */}
-          <GlassCard className="overflow-hidden">
-            <h3 className="text-sm font-medium text-muted-foreground p-5 pb-3">
-              Tool Events ({data.tool_events?.length ?? 0})
-            </h3>
+          {/* Tool Events 表格 */}
+          <div className="rounded-2xl overflow-hidden overflow-x-auto" style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
+            <div className="p-5 pb-3 flex items-center justify-between">
+              <h3 className="text-title2" style={{ color: "var(--text-primary)" }}>
+                Tool Events ({data.tool_events?.length ?? 0})
+              </h3>
+            </div>
             {!data.tool_events?.length ? (
-              <p className="text-sm text-muted-foreground px-5 pb-5">{t("sessions.detail.noToolEvents")}</p>
+              <p className="text-body px-5 pb-5" style={{ color: "var(--text-tertiary)" }}>
+                {t("sessions.detail.noToolEvents")}
+              </p>
             ) : (
               <Table>
                 <TableHeader>
@@ -135,7 +165,7 @@ export default function SessionDetailPage() {
                       <TableCell>{evt.result_size?.toLocaleString() ?? "-"}</TableCell>
                       <TableCell>{evt.est_input_tokens?.toLocaleString() ?? "-"}</TableCell>
                       <TableCell>{evt.est_result_tokens?.toLocaleString() ?? "-"}</TableCell>
-                      <TableCell>
+                      <TableCell className="text-xs">
                         {evt.timestamp ? new Date(evt.timestamp).toLocaleString() : "-"}
                       </TableCell>
                     </TableRow>
@@ -143,26 +173,52 @@ export default function SessionDetailPage() {
                 </TableBody>
               </Table>
             )}
-          </GlassCard>
+          </div>
         </>
       ) : null}
-    </div>
+    </motion.div>
   );
 }
 
+// ── 元数据项 ──
+
 function MetaItem({
+  icon: Icon,
   label,
   value,
 }: {
+  icon: React.ElementType;
   label: string;
   value: React.ReactNode;
 }) {
   return (
-    <div>
-      <span className="text-xs text-muted-foreground block">{label}</span>
-      <span className="text-sm font-medium mt-0.5 inline-block">
-        {value}
-      </span>
+    <div className="flex items-start gap-3">
+      <div className="size-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "var(--secondary)" }}>
+        <Icon className="size-4" style={{ color: "var(--text-tertiary)" }} />
+      </div>
+      <div className="min-w-0">
+        <span className="text-caption block" style={{ color: "var(--text-tertiary)" }}>
+          {label}
+        </span>
+        <span className="text-[13px] font-medium mt-0.5 block" style={{ color: "var(--text-primary)" }}>
+          {value}
+        </span>
+      </div>
     </div>
+  );
+}
+
+// ── 状态徽章 ──
+
+function StatusBadge({ status }: { status: string }) {
+  const cfg = statusConfig[status] ?? { color: "var(--text-tertiary)", bg: "var(--secondary)" };
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 text-[12px] font-medium px-2.5 py-0.5 rounded-full"
+      style={{ color: cfg.color, background: cfg.bg }}
+    >
+      <span className="size-1.5 rounded-full" style={{ background: cfg.color }} />
+      {status}
+    </span>
   );
 }

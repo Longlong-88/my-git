@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { analysisApi, modelRouterApi } from "@/services/api";
+import { analysisApi } from "@/services/api";
 import { DATE_RANGES } from "@/lib/date-constants";
 
 export function useRecommendations() {
@@ -27,12 +27,4 @@ export function useMonthlyProjection(days?: number) {
 
 export function useAnalysisAnomalies() {
   return useQuery({ queryKey: ["anomalies"], queryFn: () => analysisApi.anomalies(2, 30) });
-}
-
-export function useRoutingStats() {
-  return useQuery({ queryKey: ["routingStats"], queryFn: () => modelRouterApi.stats() });
-}
-
-export function useRouterLog() {
-  return useQuery({ queryKey: ["routerLog"], queryFn: () => modelRouterApi.log(50) });
 }

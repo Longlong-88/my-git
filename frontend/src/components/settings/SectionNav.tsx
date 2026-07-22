@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GlassInput } from "@/components/ui/glass-input";
-import { GlassCard } from "@/components/ui/glass-card";
+import { AppleInput } from "@/components/ui/apple-input";
+import { AppleCard } from "@/components/ui/apple-card";
 import { cn } from "@/lib/utils";
 import type { SectionMeta } from "./SectionEditor";
 import {
@@ -52,9 +52,9 @@ export default function SectionNav({ sections, activeSection, onSelect, dirtySec
   });
 
   return (
-    <GlassCard className="w-60 shrink-0 flex flex-col h-full">
-      <div className="p-3 border-b border-[var(--glass-border)]">
-        <GlassInput
+    <AppleCard className="w-60 shrink-0 flex flex-col h-full">
+      <div className="p-3 border-b border-[rgba(0,0,0,0.06)]">
+        <AppleInput
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder={t("settings.searchPlaceholder")}
@@ -87,6 +87,6 @@ export default function SectionNav({ sections, activeSection, onSelect, dirtySec
           );
         })}
       </div>
-    </GlassCard>
+    </AppleCard>
   );
 }

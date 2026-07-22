@@ -2,30 +2,24 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
 import { projectsApi } from "@/services/api";
-import { PageHeader } from "@/components/page-header";
 import { PageMeta } from "@/components/page-meta";
-import { GlassCard } from "@/components/ui/glass-card";
-import { GlassButton } from "@/components/ui/glass-button";
-import { GlassInput } from "@/components/ui/glass-input";
-import { GlassSkeleton } from "@/components/ui/glass-skeleton";
+import { AppleCard } from "@/components/ui/apple-card";
+import { AppleButton } from "@/components/ui/apple-button";
+import { AppleInput } from "@/components/ui/apple-input";
+import { AppleModal, AppleModalClose } from "@/components/ui/apple-modal";
+import { AppleSkeleton } from "@/components/ui/apple-skeleton";
 import { StatusDisplay } from "@/components/status-display";
 import { formatCurrency, formatNumber } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { notify } from "@/lib/toast";
 import {
-  FolderKanban,
-  MessageSquare,
-  DollarSign,
-  PiggyBank,
-  Plus,
-  Pencil,
-  Trash2,
-  X,
+  FolderKanban, MessageSquare, DollarSign, PiggyBank,
+  Plus, Pencil, Trash2,
 } from "lucide-react";
 import type { ProjectItem } from "@/types/api";
 
-/* ── 内联对话框（避免额外组件文件） ─────────────────────────────── */
+// ── 创建/编辑对话框 ──────────────────────────────────────────────────────────────
 
 function ProjectDialog({
   open,
@@ -54,50 +48,46 @@ function ProjectDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div className="glass-surface-2 rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold">
-            {isNew ? t("projects.createProject") : t("projects.editProject")}
-          </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="size-5" />
-          </button>
+    <AppleModal
+      open={open}
+      onOpenChange={(v) => { if (!v) onClose(); }}
+      title={isNew ? t("projects.createProject") : t("projects.editProject")}
+      footer={
+        <div className="flex items-center gap-3">
+          <AppleModalClose>
+            <AppleButton variant="secondary" size="sm">{t("common.cancel")}</AppleButton>
+          </AppleModalClose>
+          <AppleButton type="button" size="sm" disabled={saving || !name.trim()} onClick={handleSubmit}>
+            {saving ? t("common.saving") : isNew ? t("common.create") : t("common.save")}
+          </AppleButton>
         </div>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">{t("projects.form.name")} *</span>
-            <GlassInput
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t("projects.placeholders.name")}
-              required
-              autoFocus
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">{t("projects.form.path")}</span>
-            <GlassInput
-              value={path}
-              onChange={(e) => setPath(e.target.value)}
-              placeholder={t("projects.placeholders.path")}
-            />
-          </label>
-          <div className="flex justify-end gap-3 pt-2">
-            <GlassButton type="button" glassVariant="outlined" onClick={onClose}>
-              {t("common.cancel")}
-            </GlassButton>
-            <GlassButton type="submit" disabled={saving || !name.trim()}>
-              {saving ? t("common.saving") : isNew ? t("common.create") : t("common.save")}
-            </GlassButton>
-          </div>
-        </form>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1">
+          <span className="text-caption" style={{ color: "var(--text-secondary)" }}>{t("projects.form.name")} *</span>
+          <AppleInput
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("projects.placeholders.name")}
+            required
+            autoFocus
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-caption" style={{ color: "var(--text-secondary)" }}>{t("projects.form.path")}</span>
+          <AppleInput
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            placeholder={t("projects.placeholders.path")}
+          />
+        </label>
       </div>
-    </div>
+    </AppleModal>
   );
 }
 
-/* ── MiniStat ────────────────────────────────────────────────────── */
+// ── MiniStat ────────────────────────────────────────────────────────────────────
 
 function MiniStat({
   icon,
@@ -112,10 +102,10 @@ function MiniStat({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-muted-foreground shrink-0">{icon}</span>
+      <span style={{ color: "var(--text-tertiary)" }} className="shrink-0">{icon}</span>
       <div className="min-w-0">
-        <span className="text-xs text-muted-foreground block">{label}</span>
-        <span className={cn("text-sm font-medium", accent && "text-[var(--color-success)]")}>
+        <span className="text-caption block" style={{ color: "var(--text-tertiary)" }}>{label}</span>
+        <span className="text-body font-medium tabular-nums" style={{ color: accent ? "var(--color-success)" : "var(--text-primary)" }}>
           {value}
         </span>
       </div>
@@ -123,7 +113,7 @@ function MiniStat({
   );
 }
 
-/* ── 确认删除对话框 ──────────────────────────────────────────────── */
+// ── 确认删除对话框 ──────────────────────────────────────────────────────────────
 
 function ConfirmDialog({
   open,
@@ -141,32 +131,35 @@ function ConfirmDialog({
   loading?: boolean;
 }) {
   const { t } = useTranslation();
-
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div className="glass-surface-2 rounded-xl p-6 w-full max-w-sm mx-4 shadow-2xl">
-        <h2 className="text-lg font-semibold mb-2">{title}</h2>
-        <p className="text-sm text-muted-foreground mb-5">{message}</p>
-        <div className="flex justify-end gap-3">
-          <GlassButton glassVariant="outlined" onClick={onCancel}>
-            {t("common.cancel")}
-          </GlassButton>
-          <GlassButton
+    <AppleModal
+      open={open}
+      onOpenChange={(v) => { if (!v) onCancel(); }}
+      title={title}
+      footer={
+        <div className="flex items-center gap-3">
+          <AppleModalClose>
+            <AppleButton variant="secondary" size="sm">{t("common.cancel")}</AppleButton>
+          </AppleModalClose>
+          <AppleButton
+            size="sm"
             onClick={onConfirm}
             disabled={loading}
-            className="!bg-[var(--color-danger)] !text-white hover:!bg-red-600"
+            style={{ background: "var(--color-danger)", color: "white" }}
           >
             {loading ? t("common.deleting") : t("common.delete")}
-          </GlassButton>
+          </AppleButton>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <p className="text-body" style={{ color: "var(--text-secondary)" }}>{message}</p>
+    </AppleModal>
   );
 }
 
-/* ── 主页 ────────────────────────────────────────────────────────── */
+// ── 项目列表页 ──────────────────────────────────────────────────────────────────
 
 export default function ProjectsPage() {
   const { t } = useTranslation();
@@ -179,18 +172,15 @@ export default function ProjectsPage() {
     staleTime: 30_000,
   });
 
-  // 对话框状态
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectItem | undefined>(undefined);
   const [deleting, setDeleting] = useState<ProjectItem | null>(null);
-
-  /* ── Mutations ───────────────────────────────────────────────── */
 
   const createMutation = useMutation({
     mutationFn: (body: { project: string; path: string }) => projectsApi.create(body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      notify.success("项目已创建");
+      notify.success(t("projects.notify.created"));
       setDialogOpen(false);
     },
     onError: (err) => notify.error(err instanceof Error ? err.message : "创建项目失败"),
@@ -201,7 +191,7 @@ export default function ProjectsPage() {
       projectsApi.update(name, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      notify.success("项目已更新");
+      notify.success(t("projects.notify.updated"));
       setDialogOpen(false);
       setEditing(undefined);
     },
@@ -212,7 +202,7 @@ export default function ProjectsPage() {
     mutationFn: (name: string) => projectsApi.delete(name),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      notify.success("项目已删除");
+      notify.success(t("projects.notify.deleted"));
       setDeleting(null);
     },
     onError: (err) => notify.error(err instanceof Error ? err.message : "删除项目失败"),
@@ -233,38 +223,42 @@ export default function ProjectsPage() {
   };
 
   const handleDelete = () => {
-    if (deleting) {
-      deleteMutation.mutate(deleting.project);
-    }
+    if (deleting) deleteMutation.mutate(deleting.project);
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+    >
       <PageMeta titleKey="pageTitle.projects" />
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <PageHeader
-          title={t("nav.projects")}
-          description={
-            data?.length != null ? t("common.count", { count: data.length }) : undefined
-          }
-        />
-        <GlassButton
-          onClick={() => {
-            setEditing(undefined);
-            setDialogOpen(true);
-          }}
+
+      {/* ── 页面标题 + 操作 ── */}
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-display" style={{ color: "var(--text-primary)" }}>
+            {t("nav.projects")}
+          </h1>
+          <p className="text-body mt-1" style={{ color: "var(--text-tertiary)" }}>
+            {data?.length != null ? t("common.count", { count: data.length }) : ""}
+          </p>
+        </div>
+        <AppleButton
+          onClick={() => { setEditing(undefined); setDialogOpen(true); }}
           className="shrink-0"
         >
           <Plus className="size-4 mr-1.5" />
           {t("projects.createProject")}
-        </GlassButton>
+        </AppleButton>
       </div>
 
-      {/* 错误 / 加载 / 空状态 */}
+      {/* ── 状态处理 ── */}
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <GlassSkeleton key={i} variant="card" />
+            <AppleSkeleton key={i} variant="card" />
           ))}
         </div>
       ) : error ? (
@@ -275,61 +269,81 @@ export default function ProjectsPage() {
           onAction={() => refetch()}
         />
       ) : !data?.length ? (
-        <StatusDisplay
-          variant="empty"
-          title={t("projects.noProjects")}
-          description={t("projects.noProjectsDesc")}
-        />
+          <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+        >
+          <AppleCard className="p-10 text-center">
+            <div className="size-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style={{ background: "var(--secondary)" }}>
+              <FolderKanban className="size-7" style={{ color: "var(--text-tertiary)" }} strokeWidth={1.5} />
+            </div>
+            <h3 className="text-title2 mb-1" style={{ color: "var(--text-primary)" }}>
+              {t("projects.noProjects")}
+            </h3>
+            <p className="text-body" style={{ color: "var(--text-tertiary)" }}>
+              {t("projects.noProjectsDesc")}
+            </p>
+          </AppleCard>
+        </motion.div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {data.map((p: ProjectItem) => (
-            <GlassCard
+          {data.map((p: ProjectItem, i: number) => (
+            <motion.div
               key={p.project}
-              className="p-5 flex flex-col gap-3 group"
-              hover="lift"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: i * 0.05, ease: [0.25, 0.1, 0.25, 1] }}
             >
-              {/* 卡片头部：图标 + 名称 + 操作按钮 */}
-              <div className="flex items-center gap-3">
+              <AppleCard className="p-5 flex flex-col gap-3 group">
+              {/* 卡片头部 */}
+              <div className="flex items-center gap-3 relative">
                 <div
-                  className="size-10 rounded-lg bg-[var(--brand-accent)]/10 flex items-center justify-center cursor-pointer"
+                  className="size-10 rounded-lg flex items-center justify-center cursor-pointer"
+                  style={{ background: "var(--brand-accent)14" }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${t("nav.projects")}: ${p.project}`}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/projects/${encodeURIComponent(p.project)}`); } }}
                   onClick={() => navigate(`/projects/${encodeURIComponent(p.project)}`)}
                 >
-                  <FolderKanban className="size-5 text-[var(--brand-accent)]" />
+                  <FolderKanban className="size-5" style={{ color: "var(--brand-accent)" }} />
                 </div>
-                <div className="min-w-0 flex-1 cursor-pointer" onClick={() => navigate(`/projects/${encodeURIComponent(p.project)}`)}>
-                  <span className="text-sm font-medium block truncate">{p.project}</span>
-                  <span className="text-xs text-muted-foreground truncate block">
+                <div
+                  className="min-w-0 flex-1 cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/projects/${encodeURIComponent(p.project)}`); } }}
+                  onClick={() => navigate(`/projects/${encodeURIComponent(p.project)}`)}
+                >
+                  <span className="text-body font-semibold block truncate" style={{ color: "var(--text-primary)" }}>
+                    {p.project}
+                  </span>
+                  <span className="text-caption font-mono truncate block" style={{ color: "var(--text-tertiary)" }}>
                     {p.path || "-"}
                   </span>
                 </div>
-                {/* 操作按钮 — hover 时显示 */}
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                {/* hover 操作按钮 */}
+                <div className="flex gap-1 opacity-50 group-hover:opacity-100 transition-opacity shrink-0">
                   <button
-                    className="size-7 rounded-md flex items-center justify-center hover:bg-[var(--glass-border)] transition-colors"
+                    className="size-7 rounded-md flex items-center justify-center hover:bg-[var(--secondary)] transition-colors"
                     title={t("common.edit")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEditing(p);
-                      setDialogOpen(true);
-                    }}
+                    onClick={(e) => { e.stopPropagation(); setEditing(p); setDialogOpen(true); }}
                   >
-                    <Pencil className="size-3.5 text-muted-foreground" />
+                    <Pencil className="size-3.5" style={{ color: "var(--text-tertiary)" }} />
                   </button>
                   <button
-                    className="size-7 rounded-md flex items-center justify-center hover:bg-red-500/10 transition-colors"
+                    className="size-7 rounded-md flex items-center justify-center transition-colors hover:bg-[var(--color-danger)]/10"
                     title={t("common.delete")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleting(p);
-                    }}
+                    onClick={(e) => { e.stopPropagation(); setDeleting(p); }}
                   >
-                    <Trash2 className="size-3.5 text-[var(--color-danger)]" />
+                    <Trash2 className="size-3.5" style={{ color: "var(--color-danger)" }} />
                   </button>
                 </div>
               </div>
 
               {/* 统计信息 */}
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--glass-border)]">
+              <div className="grid grid-cols-2 gap-3 pt-2 relative" style={{ borderTop: "1px solid var(--border-color)" }}>
                 <MiniStat
                   icon={<MessageSquare className="size-3.5" />}
                   label={t("projects.stats.sessionCount")}
@@ -347,7 +361,8 @@ export default function ProjectsPage() {
                   accent
                 />
               </div>
-            </GlassCard>
+              </AppleCard>
+            </motion.div>
           ))}
         </div>
       )}
@@ -355,10 +370,7 @@ export default function ProjectsPage() {
       {/* 创建/编辑 对话框 */}
       <ProjectDialog
         open={dialogOpen}
-        onClose={() => {
-          setDialogOpen(false);
-          setEditing(undefined);
-        }}
+        onClose={() => { setDialogOpen(false); setEditing(undefined); }}
         onSave={handleSave}
         initial={editing}
         saving={saving}
@@ -373,6 +385,6 @@ export default function ProjectsPage() {
         onCancel={() => setDeleting(null)}
         loading={deletingProject}
       />
-    </div>
+    </motion.div>
   );
 }

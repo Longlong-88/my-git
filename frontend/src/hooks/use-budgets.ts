@@ -3,7 +3,7 @@ import { budgetsApi, projectsApi } from "@/services/api";
 
 export function useBudgetsList() {
   return useQuery({
-    queryKey: ["budgetsList"],
+    queryKey: ["budgets"],
     queryFn: () => budgetsApi.list(),
   });
 }

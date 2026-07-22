@@ -1,4 +1,7 @@
 {
+  "app": {
+    "title": "AI 成本管控专家"
+  },
   "nav": {
     "dashboard": "仪表盘",
     "sessions": "会话列表",
@@ -14,7 +17,15 @@
     "rootCause": "根因分析",
     "agent": "AI Agent",
     "routing": "模型路由",
-    "chat": "智能问答"
+    "chat": "智能问答",
+    "group": {
+      "overview": "概览",
+      "management": "管理",
+      "analysis": "分析",
+      "operations": "运维",
+      "intelligence": "智能",
+      "system": "系统"
+    }
   },
   "common": {
     "save": "保存",
@@ -63,7 +74,11 @@
     "savings": "节省",
     "count": "共 {{count}} 条",
     "yes": "是",
-    "no": "否"
+    "no": "否",
+    "today": "今天",
+    "clear": "清除",
+    "new": "新建",
+    "totalItems": "共 {{count}} 条"
   },
   "status": {
     "emptyTitle": "暂无数据",
@@ -99,7 +114,9 @@
     "modelDistribution": "模型分布",
     "budgetOverview": "预算概览",
     "modelsUnit": "模型",
-    "costUnit": "费用"
+    "costUnit": "费用",
+    "sessionsUnit": "次",
+    "dateLabel": "{{date}}"
   },
   "auth": {
     "login": "登录",
@@ -115,13 +132,19 @@
     "goRegister": "去注册",
     "hasAccount": "已有账号？",
     "goLogin": "去登录",
-    "appName": "AI Cost Control",
+    "appName": "AI 成本管控专家",
     "appSubtitle": "智能 AI 成本管控平台",
     "fillAllFields": "请填写所有字段",
     "loginFailed": "登录失败",
     "passwordsMismatch": "两次输入的密码不一致",
     "passwordTooShort": "密码长度至少 8 位",
-    "registerFailed": "注册失败"
+    "registerFailed": "注册失败",
+    "forgotPassword": "忘记密码？",
+    "notify": {
+      "loginSuccess": "登录成功",
+      "registerSuccess": "注册成功",
+      "loggedOut": "已退出登录"
+    }
   },
   "chat": {
     "title": "智能问答",
@@ -169,6 +192,62 @@
     "noRecommendations": "暂无优化建议",
     "noAnomalies": "未检测到异常",
     "noLogs": "暂无日志",
+    "trendDirection_increasing": "上升",
+    "trendDirection_decreasing": "下降",
+    "trendDirection_stable": "平稳",
+    "recommendationTitles": {
+      "R1_OverlongPrompts": "拆分过长提示词",
+      "R2_ProModelForSimpleTasks": "简单任务使用更便宜的模型",
+      "R3_CacheMissPattern": "提高缓存命中率",
+      "R4_ToolOveruse": "减少工具过度调用",
+      "R5_ReadOnlySessionWaste": "只读会话使用本地模型",
+      "R6_RepetitionDetection": "脚本化重复操作",
+      "R7_LargeContextRetention": "压缩上下文窗口",
+      "R8_OffPeakUsage": "安排在业务时段执行",
+      "anomaly_cost_spike": "异常费用峰值",
+      "anomaly_token_spike": "异常 Token 用量",
+      "trend_increasing": "费用呈上升趋势",
+      "savings_potential": "存在显著优化空间"
+    },
+    "recommendationPatterns": {
+      "pro_model_simple_task": "Pro 模型用于 {tool_calls_count} 次工具调用 — 可能为简单任务（阈值: ≤{threshold} 次工具调用）",
+      "cache_miss_low": "缓存命中率仅 {ratio_pct}（阈值: {threshold_pct}）",
+      "read_only_session_waste": "只读会话使用了 {model} — 可切换为本地模型",
+      "repetition_detected": "'{tool_name}' 被调用了 {count} 次 — 存在重复模式",
+      "off_peak_session": "会话开始于 {time_str}，不在业务时段内（9:00-18:00）",
+      "overlong_prompts": "输入 Token 数（{tokens}）超过 {threshold} 阈值",
+      "large_context": "上下文大小（{tokens}）超过 {threshold} tokens — 请运行 /compact",
+      "tool_overuse": "工具调用次数（{count}）超过 {threshold} 阈值",
+      "threshold_exceeded": "超过阈值（{threshold}）",
+      "anomaly_cost_spike_desc": "会话 {session_id}... 费用 {value} 元（{score}σ，均值 {mean} 元）",
+      "anomaly_token_spike_desc": "会话 {session_id}... 使用了 {value} tokens（{score}σ，均值 {mean}）",
+      "trend_increasing_desc": "每日费用以 {daily_slope} 元/天的速度增长。预计每月增加 {monthly_increase} 元。",
+      "savings_potential_desc": "当前 {savings_rate_pct} 的支出可被节省（共 {total_potential} 元），目前仅应用了 {total_applied} 元。"
+    },
+    "recommendationCategories": {
+      "prompt_optimization": "提示词优化",
+      "model_selection": "模型选择",
+      "cache_optimization": "缓存优化",
+      "tool_optimization": "工具优化",
+      "usage_pattern": "使用模式",
+      "cost_spike": "费用峰值",
+      "other": "其他"
+    },
+    "recommendationPriority": {
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "anomalyType": {
+      "cost": "费用",
+      "token": "Token",
+      "tool": "工具"
+    },
+    "anomalySeverity": {
+      "major": "严重",
+      "moderate": "中等",
+      "minor": "轻微"
+    },
     "routingAnalysis": "路由分析",
     "routingStats": "模型路由统计",
     "routingLog": "路由日志",
@@ -271,7 +350,8 @@
     "tabs": {
       "templates": "规则模板",
       "log": "检测日志",
-      "autoApply": "自动应用"
+      "autoApply": "自动应用",
+      "history": "操作历史"
     },
     "typeLabels": {
       "prompt_length": "提示词长度",
@@ -302,7 +382,8 @@
       "finding": "发现",
       "severity": "严重度",
       "savings": "节省",
-      "applied": "已应用"
+      "applied": "已应用",
+      "actions": "操作"
     },
     "autoApplyCards": {
       "total": "总数",
@@ -311,6 +392,8 @@
       "pendingSavings": "待节省"
     },
     "noCandidates": "暂无待处理候选",
+    "noSavingsYet": "暂无节省数据",
+    "runAnalysisHint": "运行一次分析周期以生成节省数据",
     "savingsByType": "按类型节省费用",
     "form": {
       "ruleName": "规则名称 *",
@@ -324,12 +407,108 @@
       "namePlaceholder": "如: 检测空提示词"
     },
     "deleteConfirm": "确定删除规则 \"{{name}}\"？",
+    "ruleNames": {
+      "R1_OverlongPrompts": "过长的提示词",
+      "R2_ProModelForSimpleTasks": "简单任务使用 Pro 模型",
+      "R3_CacheMissPattern": "缓存未命中模式",
+      "R4_ToolOveruse": "工具过度使用",
+      "R5_ReadOnlySessionWaste": "只读会话浪费",
+      "R6_RepetitionDetection": "重复操作检测",
+      "R7_LargeContextRetention": "大上下文占用",
+      "R8_OffPeakUsage": "非工作时间使用"
+    },
+    "templateNames": {
+      "Expensive Session Detector": "高成本会话检测器",
+      "Idle Session Detector": "空闲会话检测器",
+      "Low Efficiency Session": "低效率会话",
+      "High Output Token Session": "高输出 Token 会话"
+    },
+    "templateDescriptions": {
+      "Expensive Session Detector": "检测总费用超过阈值的会话。",
+      "Idle Session Detector": "检测运行时间异常长的会话。",
+      "Low Efficiency Session": "检测每元 Token 效率低的会话。",
+      "High Output Token Session": "检测输出 Token 异常高的会话。"
+    },
     "violationsDetected": "检测到 {{count}} 条违规",
+    "notify": {
+      "ruleEnabled": "规则已启用",
+      "ruleDisabled": "规则已禁用",
+      "toggleFailed": "切换规则失败",
+      "ruleDeleted": "规则已删除",
+      "deleteFailed": "删除规则失败",
+      "markedApplied": "已标记为已应用",
+      "markAppliedFailed": "标记应用失败",
+      "ruleUpdated": "规则已更新",
+      "ruleCreated": "规则已创建",
+      "ruleTested": "规则测试完成",
+      "autoApplySuccess": "自动应用完成",
+      "autoApplyFailed": "自动应用失败",
+      "testError": "错误：{{error}}"
+    },
     "ruleTableHeader": {
       "candidatesRule": "规则",
       "candidatesSession": "会话",
       "candidatesSavings": "节省",
       "candidatesConfidence": "置信度"
+    },
+    "execute": "执行",
+    "preview": "预览",
+    "batchExecute": "批量执行",
+    "batchPreview": "批量预览",
+    "executePreview": "执行预览",
+    "confirmExecute": "确认执行",
+    "selectAllUnapplied": "选择全部未应用",
+    "deselectAll": "取消全选",
+    "selectedCount": "已选 {{count}} 条",
+    "previewActionType": "操作类型",
+    "previewSavings": "预估节省",
+    "noHistory": "暂无操作历史，执行优化后将在此显示",
+    "loadHistory": "加载历史",
+    "refresh": "刷新",
+    "historyCount": "共 {{count}} 条记录",
+    "actionTypes": {
+      "model_downgrade": "模型降级",
+      "prompt_compression": "提示词压缩",
+      "cache_policy": "缓存策略",
+      "tool_review": "工具审查",
+      "off_peak_policy": "非高峰策略",
+      "budget_alert": "预算告警",
+      "manual_review": "人工审核"
+    },
+    "statuses": {
+      "pending": "待执行",
+      "applied": "已生效",
+      "reverted": "已回滚",
+      "failed": "执行失败",
+      "dry_run": "预览"
+    },
+    "historyTable": {
+      "time": "时间",
+      "rule": "规则",
+      "actionType": "操作类型",
+      "status": "状态",
+      "savings": "已节省"
+    },
+    "notify": {
+      "ruleEnabled": "规则已启用",
+      "ruleDisabled": "规则已禁用",
+      "toggleFailed": "切换规则失败",
+      "ruleDeleted": "规则已删除",
+      "deleteFailed": "删除规则失败",
+      "markedApplied": "已标记为已应用",
+      "markAppliedFailed": "标记应用失败",
+      "ruleUpdated": "规则已更新",
+      "ruleCreated": "规则已创建",
+      "ruleTested": "规则测试完成",
+      "autoApplySuccess": "自动应用完成",
+      "autoApplyFailed": "自动应用失败",
+      "testError": "错误：{{error}}",
+      "executeSuccess": "优化操作「{{action}}」已执行",
+      "executeFailed": "执行失败",
+      "previewFailed": "预览失败",
+      "batchSuccess": "批量执行完成：{{executed}}/{{total}} 成功",
+      "batchFailed": "批量执行失败",
+      "historyFailed": "加载历史记录失败"
     }
   },
   "budgets": {
@@ -362,7 +541,15 @@
     "noProject": "不限项目",
     "daysElapsed": "已过 {{count}} 天",
     "daysRemaining": "剩余 {{count}} 天",
-    "deleteConfirm": "确定删除预算 \"{{name}}\"？"
+    "deleteConfirm": "确定删除预算 \"{{name}}\"？",
+    "notify": {
+      "created": "预算已创建",
+      "updated": "预算已更新",
+      "deleted": "预算已删除",
+      "enabled": "预算已启用",
+      "disabled": "预算已禁用",
+      "toggleFailed": "切换失败"
+    }
   },
   "alerts": {
     "title": "告警中心",
@@ -404,6 +591,7 @@
     "totalSavings": "总节省",
     "lastError": "最近错误",
     "analyze": "分析",
+    "llmProvider": "LLM 提供商",
     "execute": "执行",
     "tabs": {
       "plans": "优化计划",
@@ -463,6 +651,16 @@
     "leaveConfirm": "确定离开此组织？",
     "deleteOrgConfirm": "确定要删除组织「{{name}}」？此操作不可撤销，将同时删除该组织下的所有成员、项目和邀请。",
     "removeMemberConfirm": "确定移除 {{name}}？",
+    "notify": {
+      "created": "组织已创建",
+      "invitationSent": "邀请已发送",
+      "memberAdded": "成员已添加",
+      "memberRemoved": "成员已移除",
+      "leftOrg": "已离开组织",
+      "deleted": "组织已删除",
+      "updated": "组织已更新",
+      "invitationRevoked": "邀请已撤销"
+    },
     "form": {
       "name": "名称 *",
       "slug": "Slug",
@@ -504,7 +702,12 @@
       "name": "例如: my-project",
       "path": "例如: /home/user/projects/my-project"
     },
-    "deleteTitle": "删除项目"
+    "deleteTitle": "删除项目",
+    "notify": {
+      "created": "项目已创建",
+      "updated": "项目已更新",
+      "deleted": "项目已删除"
+    }
   },
   "sessions": {
     "title": "会话列表",
@@ -513,16 +716,19 @@
       "model": "模型",
       "startDate": "开始日期",
       "endDate": "结束日期",
-      "all": "全部"
+      "all": "全部",
+      "pageSize": "每页条数",
+      "search": "搜索会话...",
+      "selectDate": "选择日期"
     },
     "table": {
-      "sessionId": "Session ID",
+      "sessionId": "会话 ID",
       "project": "项目",
       "model": "模型",
       "startTime": "开始时间",
-      "durationMin": "时长(min)",
-      "inputTokens": "Input Tokens",
-      "outputTokens": "Output Tokens",
+      "durationMin": "运行时长",
+      "inputTokens": "输入 Tokens",
+      "outputTokens": "输出 Tokens",
       "cost": "费用",
       "status": "状态",
       "efficiency": "效率",
@@ -651,6 +857,11 @@
       "commentPlaceholder": "说明此版本的变更内容",
       "creator": "创建者",
       "creatorPlaceholder": "创建者名称"
+    },
+    "notify": {
+      "reloaded": "配置已重新加载",
+      "versionSaved": "版本已保存",
+      "rollbackSuccess": "回滚成功"
     }
   },
   "rootCause": {
@@ -699,6 +910,9 @@
       "llmUsed": "LLM 使用",
       "status": "状态",
       "createdAt": "创建时间"
+    },
+    "notify": {
+      "analysisComplete": "根因分析完成"
     }
   },
   "modelRouter": {
@@ -767,7 +981,11 @@
     "score": "评分",
     "model": "模型",
     "savings": "节省",
-    "time": "时间"
+    "time": "时间",
+    "infoBannerTitle": "使用本地模型进行只读会话",
+    "infoBannerDesc": "当前只读会话使用 deepseek-v4-flash，可切换为本地模型以节省成本",
+    "statsEmpty": "暂无统计数据",
+    "statsEmptyDesc": "执行路由决策后将在此显示统计信息"
   },
   "sidebar": {
     "expand": "展开侧边栏",
@@ -784,24 +1002,24 @@
     "switchLabel": "切换语言"
   },
   "pageTitle": {
-    "dashboard": "仪表盘 | AI Cost Control",
-    "sessions": "会话列表 | AI Cost Control",
-    "sessionDetail": "会话详情 | AI Cost Control",
-    "projects": "项目管理 | AI Cost Control",
-    "projectDetail": "项目详情 | AI Cost Control",
-    "analysis": "分析洞察 | AI Cost Control",
-    "analytics": "高级分析 | AI Cost Control",
-    "optimization": "优化规则 | AI Cost Control",
-    "budgets": "预算管理 | AI Cost Control",
-    "alerts": "告警中心 | AI Cost Control",
-    "organizations": "组织管理 | AI Cost Control",
-    "settings": "系统设置 | AI Cost Control",
-    "monitoring": "监控面板 | AI Cost Control",
-    "rootCause": "根因分析 | AI Cost Control",
-    "agent": "AI Agent | AI Cost Control",
-    "routing": "模型路由 | AI Cost Control",
-    "chat": "智能问答 | AI Cost Control",
-    "login": "登录 | AI Cost Control",
-    "notFound": "404 | AI Cost Control"
+    "dashboard": "仪表盘 | AI 成本管控专家",
+    "sessions": "会话列表 | AI 成本管控专家",
+    "sessionDetail": "会话详情 | AI 成本管控专家",
+    "projects": "项目管理 | AI 成本管控专家",
+    "projectDetail": "项目详情 | AI 成本管控专家",
+    "analysis": "分析洞察 | AI 成本管控专家",
+    "analytics": "高级分析 | AI 成本管控专家",
+    "optimization": "优化规则 | AI 成本管控专家",
+    "budgets": "预算管理 | AI 成本管控专家",
+    "alerts": "告警中心 | AI 成本管控专家",
+    "organizations": "组织管理 | AI 成本管控专家",
+    "settings": "系统设置 | AI 成本管控专家",
+    "monitoring": "监控面板 | AI 成本管控专家",
+    "rootCause": "根因分析 | AI 成本管控专家",
+    "agent": "AI Agent | AI 成本管控专家",
+    "routing": "模型路由 | AI 成本管控专家",
+    "chat": "智能问答 | AI 成本管控专家",
+    "login": "登录 | AI 成本管控专家",
+    "notFound": "404 | AI 成本管控专家"
   }
 }
